@@ -52,7 +52,7 @@ GT_REGISTRY: dict[str, dict[str, Any]] = {
     "aircraft_s3": {"gt": PROJECT_ROOT / "assets" / "aircraft_fuselage_s3_gt.obj", "lift": 0.45},
     "aircraft_full": {
         "gt": PROJECT_ROOT / "assets" / "aircraft_full" / "processed" / "aircraft_full.obj",
-        "lift": 0.40,
+        "lift": 0.45,
     },
     "mug": {"gt": PROJECT_ROOT / "assets" / "m5_generic" / "mug_gt.obj", "lift": 0.0},
     "chair": {"gt": PROJECT_ROOT / "assets" / "m5_generic" / "chair_gt.obj", "lift": 0.0},

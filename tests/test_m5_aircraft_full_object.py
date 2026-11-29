@@ -9,7 +9,8 @@ Frame contract (``scripts/normalise_aircraft_asset.py``):
 
 * Z up, metres, span along Y = 1.70 m target (600 k-triangle decimation keeps 1.6917 m),
 * bottom of the mesh at Z = 0, centred on X = Y = 0,
-* in the scene it is lifted onto the pedestal; the offline GT uses the same lift.
+* in the scene it is lifted onto two saddle stands to ``LIFT_M``; the offline GT uses the
+  same lift, so the camera and the metric agree about where the belly is.
 
 Pinned numbers are facts about the prepared asset, not tolerances a future edit may
 relax silently: if the mesh is rebuilt, update them in the same commit.
@@ -37,7 +38,7 @@ SOURCE = ASSET_DIR / "source" / "X-57.glb"
 #: 0.49 % of the span on the thin wing tips, hence 1.6917 rather than 1.70.
 GT_EXTENTS = (1.3101, 1.6917, 0.4748)
 TARGET_SPAN_M = 1.70
-PEDESTAL_TOP_M = 0.40
+LIFT_M = 0.45
 
 
 def _load(name: str, relative: str):
@@ -72,7 +73,7 @@ class AircraftFullAssetTest(unittest.TestCase):
         span = GT_EXTENTS[1]
         self.assertLess(abs(span - TARGET_SPAN_M) / TARGET_SPAN_M, 0.006)
 
-    def test_scene_places_the_same_mesh_on_the_pedestal(self) -> None:
+    def test_scene_mounts_the_same_mesh_on_the_stands(self) -> None:
         try:
             from pxr import Usd, UsdGeom
         except ImportError:  # pragma: no cover - pxr ships with Isaac Sim's python
@@ -84,22 +85,48 @@ class AircraftFullAssetTest(unittest.TestCase):
         self.assertAlmostEqual(UsdGeom.GetStageMetersPerUnit(stage), 1.0, places=6)
 
         target = stage.GetPrimAtPath("/World/Target/Aircraft")
-        pedestal = stage.GetPrimAtPath("/World/SupportStands/Pedestal")
         self.assertTrue(target.IsValid(), "the target prim is what the semantic labeller needs")
-        self.assertTrue(pedestal.IsValid())
 
         tgt = UsdGeom.Mesh(target)
         self.assertEqual(len(tgt.GetFaceVertexIndicesAttr().Get()), 3 * 600_000)
         lo, hi = [np.asarray(tuple(v)) for v in tgt.GetExtentAttr().Get()]
-        ped_lo, ped_hi = [np.asarray(tuple(v)) for v in UsdGeom.Mesh(pedestal).GetExtentAttr().Get()]
 
-        # the aircraft sits exactly on the pedestal, and the pedestal is standing on Z=0
-        self.assertAlmostEqual(float(lo[2]), float(ped_hi[2]), places=4)
-        self.assertAlmostEqual(float(ped_lo[2]), 0.0, places=4)
-        self.assertAlmostEqual(float(ped_hi[2]), PEDESTAL_TOP_M, places=4)
+        # the belly rests on the pads, so the aircraft height and the GT lift are one number
+        self.assertAlmostEqual(float(lo[2]), LIFT_M, places=4)
+        self.assertAlmostEqual(float(hi[2]), LIFT_M + GT_EXTENTS[2], places=3)
         # the scene mesh and the GT mesh are the same shape, offset only by the lift
         self.assertAlmostEqual(float(hi[1] - lo[1]), GT_EXTENTS[1], places=3)
         self.assertAlmostEqual(float(hi[0] - lo[0]), GT_EXTENTS[0], places=3)
+
+        # Two stands on Z=0 hold the fuselage up.  Their pads do not share a height: the
+        # X-57 belly slopes ~12 cm down toward the nose, so the aft pad is taller.  What
+        # must hold is that the *lowest* pad touches the lowest skin (no floating stand)
+        # and that no pad pokes up into the airframe.
+        pad_tops = []
+        for name in ("Stand_Nose", "Stand_Aft"):
+            base = stage.GetPrimAtPath(f"/World/SupportStands/{name}/Base")
+            pad = stage.GetPrimAtPath(f"/World/SupportStands/{name}/Pad")
+            self.assertTrue(base.IsValid(), f"{name} base missing")
+            self.assertTrue(pad.IsValid(), f"{name} pad missing")
+            base_lo, _ = [np.asarray(tuple(v)) for v in UsdGeom.Mesh(base).GetExtentAttr().Get()]
+            _, pad_hi = [np.asarray(tuple(v)) for v in UsdGeom.Mesh(pad).GetExtentAttr().Get()]
+            self.assertAlmostEqual(float(base_lo[2]), 0.0, places=4)
+            self.assertGreaterEqual(float(pad_hi[2]), LIFT_M - 1e-4, name)
+            self.assertLessEqual(float(pad_hi[2]), LIFT_M + GT_EXTENTS[2], name)
+            pad_tops.append(float(pad_hi[2]))
+        self.assertAlmostEqual(min(pad_tops), LIFT_M, places=4)
+        self.assertGreater(max(pad_tops), LIFT_M, "a flat belly would not need a tall pad")
+
+        # the supports must stay under the fuselage: nothing may sit under the wings,
+        # otherwise the low-angle views the experiment depends on are blocked
+        for name in ("Stand_Nose", "Stand_Aft"):
+            pad = UsdGeom.Mesh(stage.GetPrimAtPath(f"/World/SupportStands/{name}/Pad"))
+            lo_pad, hi_pad = [np.asarray(tuple(v)) for v in pad.GetExtentAttr().Get()]
+            self.assertLess(float(hi_pad[1]), 0.5 * GT_EXTENTS[1], name)
+            self.assertGreater(float(lo_pad[1]), -0.5 * GT_EXTENTS[1], name)
+
+        # no leftover box pedestal from the first version of this scene
+        self.assertFalse(stage.GetPrimAtPath("/World/SupportStands/Pedestal").IsValid())
 
 
 class AircraftFullRegistriesTest(unittest.TestCase):
@@ -112,7 +139,7 @@ class AircraftFullRegistriesTest(unittest.TestCase):
         self.assertIn("aircraft_full", budget.GT_REGISTRY)
         relative, lift = budget.GT_REGISTRY["aircraft_full"]
         self.assertTrue((PROJECT_ROOT / relative).is_file(), relative)
-        self.assertAlmostEqual(lift, PEDESTAL_TOP_M, places=6)
+        self.assertAlmostEqual(lift, LIFT_M, places=6)
 
         entry = experiment.GT_REGISTRY["aircraft_full"]
         self.assertEqual(pathlib.Path(entry["gt"]), GT_MESH)

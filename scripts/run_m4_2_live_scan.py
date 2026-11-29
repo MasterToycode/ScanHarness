@@ -201,7 +201,7 @@ RUN_REGISTRY_PATH = ROOT / "runs" / "registry.jsonl"
 #: the model it is looking at the aircraft.
 _TARGET_PHRASES: dict[str, str] = {
     "aircraft_s3": "the S3 aircraft fuselage",
-    "aircraft_full": "the complete aircraft on the pedestal",
+    "aircraft_full": "the complete aircraft on the stand",
     "mug": "the mug on the pedestal",
     "chair": "the chair on the pedestal",
 }

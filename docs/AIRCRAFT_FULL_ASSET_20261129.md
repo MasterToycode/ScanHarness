@@ -57,7 +57,7 @@ $env:AIRCRAFT_TARGET_TRIS='600000'
     --output assets\aircraft_full\processed\aircraft_full.obj `
     --frame-from D:\isaac\_scratch_assets\aircraft_frame.json
 
-# 3) 生成 USD 场景（目标 + 基座）
+# 3) 生成 USD 场景（目标 + 两个支架）
 & D:\isaac\sim62\Scripts\python.exe scripts\make_aircraft_full_scene.py
 ```
 
@@ -75,8 +75,8 @@ $env:AIRCRAFT_TARGET_TRIS='600000'
 | 目标翼展 | 1.70 m |
 | 全分辨率网格延展 | 1.3107 × 1.7000 × 0.4748 m |
 | 提交的 600 k 网格延展 | **1.3101 × 1.6917 × 0.4748 m** |
-| 底面 | z = 0.0000，XY 中心 (0, 0) |
-| 基座 | 0.70 × 0.70 × 0.40 m，顶面 z = 0.40 |
+| 网格底面 | z = 0.0000，XY 中心 (0, 0) |
+| 支架 | 两个鞍座：底座 0.34 × 0.34 × 0.02 m，柱 0.09 m 见方，接触垫 0.16 × 0.16 × 0.03 m |
 
 ### 抽稀档位的选择（实测，不是拍脑袋）
 
@@ -100,19 +100,20 @@ orig→dec 的尾部（17.12 mm）只落在被削掉的翼尖上，与 0.49 % �
 
 `assets/aircraft_full/aircraft_full_scene.usd`（4.53 MB，`upAxis=Z`，`metersPerUnit=1`）：
 
-- `/World/Target/Aircraft`：334,095 顶点 / 1,800,000 索引（= 600,000 三角形），extent z 0.400→0.875
-- `/World/SupportStands/Pedestal`：extent (−0.35, −0.35, 0) → (0.35, 0.35, 0.40)
+- `/World/Target/Aircraft`：334,095 顶点 / 1,800,000 索引（= 600,000 三角形），extent z 0.450→0.925
+- `/World/SupportStands/Stand_Nose`：x = +0.52 m，接触垫顶面 z = 0.450 m（碰到机身最低蒙皮）
+- `/World/SupportStands/Stand_Aft`：x = −0.36 m，接触垫顶面 z = 0.570 m（该站位机腹比机头高 12 cm）
 - 无碰撞体、无纹理、无 SemanticsAPI —— 与 `aircraft_fuselage_s3.usd` / `make_m5_generic_scenes.py` 的现有约定一致。目标语义靠 prim 路径里的 `Target`/`Aircraft` 命中 `isaac_sim.TARGET_SEMANTIC_LABELS`（角色词表，不是物体类名）。净空与安全判定走体素地图，不走 PhysX 场景查询，所以缺碰撞体不改变行为。
 
-**决策**：场景网格与离线 GT 是同一个 OBJ，GT lift = 0.40 = 基座顶面。早期版本用过"60 k 渲染网格 + 200 k GT"，同点云对两者的距离差到 83 mm，远超 20 mm 容差——那是"相机看 A、指标评 B"的结构性错误，不能靠调阈值掩盖。
+**决策**：场景网格与离线 GT 是同一个 OBJ，GT lift = 0.45 = 机身最低蒙皮高度（与 S=3 机身同高）。早期版本用过"60 k 渲染网格 + 200 k GT"，同点云对两者的距离差到 83 mm，远超 20 mm 容差——那是"相机看 A、指标评 B"的结构性错误，不能靠调阈值掩盖。
 
 ## 6. 接入点（四处注册，缺一处 run 就不可评或不可跑）
 
 | 文件 | 内容 |
 |---|---|
-| `scripts/evaluate_budget_curve.py` | `GT_REGISTRY["aircraft_full"] = ("assets/aircraft_full/processed/aircraft_full.obj", 0.40)`；`evaluate_clouds.py` 从这里 import |
-| `scripts/evaluate_m5_scan_experiment.py` | `GT_REGISTRY["aircraft_full"] = {"gt": ..., "lift": 0.40}` |
-| `scripts/run_m4_2_live_scan.py` | `_TARGET_PHRASES["aircraft_full"] = "the complete aircraft on the pedestal"`；D 臂 `run_direct_scan.py` 复用这张表 |
+| `scripts/evaluate_budget_curve.py` | `GT_REGISTRY["aircraft_full"] = ("assets/aircraft_full/processed/aircraft_full.obj", 0.45)`；`evaluate_clouds.py` 从这里 import |
+| `scripts/evaluate_m5_scan_experiment.py` | `GT_REGISTRY["aircraft_full"] = {"gt": ..., "lift": 0.45}` |
+| `scripts/run_m4_2_live_scan.py` | `_TARGET_PHRASES["aircraft_full"] = "the complete aircraft on the stand"`；D 臂 `run_direct_scan.py` 复用这张表 |
 | `scripts/run_round2_queue.py` | `SCENES["aircraft_full"] = assets/aircraft_full/aircraft_full_scene.usd` |
 
 D 臂入口已核对：`run_direct_scan.py` 有 `--object-id`（:163）且用 `args.scene_usd`（:205），队列显式传 `--scene-usd`，无需改动。
@@ -122,14 +123,14 @@ D 臂入口已核对：`run_direct_scan.py` 有 `--object-id`（:163）且用 `a
 `tests/test_m5_aircraft_full_object.py`（8 项，2026-11-29 全绿）守四件事：
 
 1. 资产文件存在，GT 网格 600 k 面、延展 = 上面 pinned 的数值、底面 z=0、XY 居中；
-2. 场景把同一网格放在基座顶面上（`/World/Target/Aircraft` extent 底面 == 基座顶面 == 0.40），`upAxis=Z`、`metersPerUnit=1`（`pxr` 不可用时 skip）；
+2. 场景把同一网格架在两个支架上（`/World/Target/Aircraft` extent 底面 == 0.45 == 最低那个接触垫的顶面，底座落在 z = 0），`upAxis=Z`、`metersPerUnit=1`（`pxr` 不可用时 skip）；
 3. 两个 GT 注册表路径与 lift 一致，`_TARGET_PHRASES` 存在且不含 "fuselage"；
 4. `queue.SCENES` 与 `budget.GT_REGISTRY` 的键集合完全相等——防止"注册了物体但队列里没有场景"或反之。
 
 ## 8. 已知限制
 
 - **尚未跑过任何 episode**：本文只证明资产、帧、注册与测试一致；harness 在这个物体上的真实表现未知。
-- 目标高度 0.875 m（相对 0.40 m 基座）。相机工作距离 0.45–0.90 m，贴近地面/机翼下表面时需要确认底盘与基座不冲突；这只是几何推算，未真机验证。
+- 机腹离地 0.45 m、机顶 0.925 m。相机工作距离 0.45–0.90 m，看机腹时底盘与支架、地面是否冲突未真机验证；支架只占机身中线，机翼与短舱下方是空的。
 - 网格是单一 joined 体，没有部件语义（机翼/机身/尾翼分不开），所以不能做"按部件覆盖率"分析；要做需要另外拆件。
 - 无碰撞体：若将来把安全判定改成 PhysX 场景查询，必须同步给该网格加 collider，否则相机会穿过机身。
 - `X-57.vsp3` 只作溯源保留，流水线没有用它；重建只依赖 `.glb`。

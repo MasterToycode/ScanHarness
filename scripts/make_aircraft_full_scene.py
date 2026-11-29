@@ -7,11 +7,18 @@ special case:
 * ``/World/SupportStands/...`` - support meshes, semantic label ``Support``
 * Z up, metres per unit = 1.
 
+Mounting follows the fuselage workcell (``assets/m2b1/m2b1_workcell.usd``): the airframe is
+held up on two saddle stands with its lowest skin at ``LIFT_M`` = 0.45 m, the same lift the
+S=3 fuselage uses, so both objects sit at the same working height and the wrist camera can
+see under the wing and along the belly.  Each pad's top is measured from the mesh at its
+own station (the X-57 belly slopes down toward the nose by ~11 cm over the fuselage), so
+the aircraft rests on both pads instead of hovering over one of them.  Both stands sit on
+the fuselage centre line: nothing is under the wings, so low-angle views stay available.
+
 The target is the normalised mesh produced by
 ``scripts/prepare_aircraft_full_asset.py`` + ``scripts/normalise_aircraft_asset.py``
-(span exactly 1.70 m, centred on X=Y=0, bottom at Z=0), lifted onto the pedestal by
-``PEDESTAL_TOP_M``.  The offline GT uses the *same* OBJ with ``lift = PEDESTAL_TOP_M``, so
-what the depth camera sees and what the metric scores are the same surface.
+(span ~1.70 m, centred on X=Y=0, bottom at Z=0).  The offline GT uses the *same* OBJ with
+``lift = LIFT_M``, so what the depth camera sees and what the metric scores are one surface.
 
 Usage::
 
@@ -27,8 +34,26 @@ from pxr import Gf, Usd, UsdGeom
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MESH = ROOT / "assets" / "aircraft_full" / "processed" / "aircraft_full.obj"
 OUT = ROOT / "assets" / "aircraft_full" / "aircraft_full_scene.usd"
-PEDESTAL_TOP_M = 0.40
-PEDESTAL_HALF_M = 0.35
+
+#: Belly height.  Deliberately equal to ``GT_REGISTRY["aircraft_s3"]``'s 0.45 m: the two
+#: objects are compared against each other, so they must sit at the same working height.
+LIFT_M = 0.45
+
+#: Stand stations along the fuselage (metres, X, local mesh frame).  Nose and aft
+#: fuselage: the belly between them stays clear for the low-angle views, and neither stand
+#: is under a wing or a propeller disc.
+STAND_STATIONS_X = (0.52, -0.36)
+
+#: Footprint used to find the local underside at a station: the pad must touch the lowest
+#: skin it covers, not the fuselage centre line (which is higher on a rounded belly).
+STATION_FOOTPRINT_X_M = 0.06
+STATION_FOOTPRINT_Y_M = 0.08
+
+STAND_BASE_HALF_M = 0.17          # base plate is 0.34 x 0.34 m
+STAND_BASE_H_M = 0.02
+STAND_COLUMN_HALF_M = 0.045       # 0.09 x 0.09 m column
+STAND_PAD_HALF_M = 0.08           # 0.16 x 0.16 m contact pad
+STAND_PAD_H_M = 0.03
 
 
 def _read_obj(path: pathlib.Path) -> tuple[list[tuple[float, float, float]], list[tuple[int, ...]]]:
@@ -43,6 +68,16 @@ def _read_obj(path: pathlib.Path) -> tuple[list[tuple[float, float, float]], lis
     if not points or not faces:
         raise SystemExit(f"{path} has no geometry")
     return points, faces
+
+
+def _underside_z(points, station_x: float) -> float:
+    """Lowest skin the pad covers at ``station_x`` (local mesh frame, Z up)."""
+    zs = [z for x, y, z in points
+          if abs(x - station_x) <= STATION_FOOTPRINT_X_M
+          and abs(y) <= STATION_FOOTPRINT_Y_M]
+    if not zs:
+        raise SystemExit(f"no mesh under station x={station_x}")
+    return min(zs)
 
 
 def _mesh(stage, path: str, points, faces, *, translate_z: float = 0.0,
@@ -68,14 +103,32 @@ def _mesh(stage, path: str, points, faces, *, translate_z: float = 0.0,
     return prim
 
 
-def _pedestal(stage, top_z: float, half: float) -> None:
-    hx = hy = half
-    z0, z1 = 0.0, top_z
-    pts = [(-hx, -hy, z0), (hx, -hy, z0), (hx, hy, z0), (-hx, hy, z0),
-           (-hx, -hy, z1), (hx, -hy, z1), (hx, hy, z1), (-hx, hy, z1)]
+def _box(stage, path: str, lo, hi, *, color) -> None:
+    x0, y0, z0 = lo
+    x1, y1, z1 = hi
+    points = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+              (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
     faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4),
              (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-    _mesh(stage, "/SupportStands/Pedestal", pts, faces, color=(0.35, 0.35, 0.38))
+    _mesh(stage, path, points, faces, color=color)
+
+
+def _stand(stage, name: str, x: float, pad_top_m: float) -> None:
+    """Base plate, column, contact pad.  The pad's top face touches the skin."""
+    paint = (0.32, 0.33, 0.35)
+    steel = (0.60, 0.62, 0.66)
+    pad_bottom = pad_top_m - STAND_PAD_H_M
+    if pad_bottom <= STAND_BASE_H_M:
+        raise SystemExit(f"{name}: pad would start at {pad_bottom:.3f} m, below the base")
+    _box(stage, f"/SupportStands/{name}/Base",
+         (x - STAND_BASE_HALF_M, -STAND_BASE_HALF_M, 0.0),
+         (x + STAND_BASE_HALF_M, STAND_BASE_HALF_M, STAND_BASE_H_M), color=paint)
+    _box(stage, f"/SupportStands/{name}/Column",
+         (x - STAND_COLUMN_HALF_M, -STAND_COLUMN_HALF_M, STAND_BASE_H_M),
+         (x + STAND_COLUMN_HALF_M, STAND_COLUMN_HALF_M, pad_bottom), color=steel)
+    _box(stage, f"/SupportStands/{name}/Pad",
+         (x - STAND_PAD_HALF_M, -STAND_PAD_HALF_M, pad_bottom),
+         (x + STAND_PAD_HALF_M, STAND_PAD_HALF_M, pad_top_m), color=steel)
 
 
 def main() -> None:
@@ -88,8 +141,12 @@ def main() -> None:
     UsdGeom.Xform.Define(stage, "/World/Target")
     UsdGeom.Xform.Define(stage, "/World/SupportStands")
 
-    _pedestal(stage, PEDESTAL_TOP_M, PEDESTAL_HALF_M)
-    _mesh(stage, "/Target/Aircraft", points, faces, translate_z=PEDESTAL_TOP_M)
+    for index, x in enumerate(STAND_STATIONS_X):
+        pad_top = LIFT_M + _underside_z(points, x)
+        _stand(stage, "Stand_Nose" if index == 0 else "Stand_Aft", x, pad_top)
+        print(f"stand {index}: x={x:+.2f} m  pad top z={pad_top:.3f} m")
+
+    _mesh(stage, "/Target/Aircraft", points, faces, translate_z=LIFT_M)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     stage.GetRootLayer().Export(str(OUT))
@@ -97,7 +154,7 @@ def main() -> None:
     lo = [min(p[i] for p in points) for i in range(3)]
     hi = [max(p[i] for p in points) for i in range(3)]
     print(f"mesh: {len(faces)} tris, size=({hi[0]-lo[0]:.3f}, {hi[1]-lo[1]:.3f}, "
-          f"{hi[2]-lo[2]:.3f}) m, bottom z={lo[2] + PEDESTAL_TOP_M:.3f}")
+          f"{hi[2]-lo[2]:.3f}) m, lowest skin z={lo[2] + LIFT_M:.3f} m")
     print(f"wrote {OUT.relative_to(ROOT)} ({OUT.stat().st_size // 1024} KB)")
 
 
