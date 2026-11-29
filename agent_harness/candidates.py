@@ -126,12 +126,22 @@ def _standoff_schedule(
     cfg: "CandidateGenerationConfig",
     extent_m: Sequence[float] | None,
 ) -> tuple[float, ...]:
-    """Metric standoffs for one candidate pass.
+    """Metric standoffs for one candidate pass, near first.
 
-    ``standoff_relative_k > 0`` scales with the object's largest *observed*
-    extent, which is what makes the schedule object-agnostic.  A relative
-    schedule collapses to a single value per pass: three lengths of the same
-    object describe the same view, so the legacy list would only add duplicates.
+    Both entries are derived from the object's largest *observed* extent and
+    from **observer** properties only, so the same code serves a 0.3 m mug and a
+    1.7 m fuselage:
+
+    * ``near = clamp(k * L_max)`` -- the coverage stand (``k`` is the only
+      shape parameter).
+    * ``far = clamp(framing_factor * L_max / (2 tan(fov_v / 2)))`` -- the stand
+      at which the object's longest side spans the *vertical* field of view
+      ``framing_factor`` times.  ``fov_v`` is the camera's vertical FOV, so the
+      framing is independent of the object category.
+
+    The two stands describe genuinely different views; when they land within
+    0.05 m of each other the far one is redundant and only the near stand is
+    kept.  ``standoff_relative_k <= 0`` still returns the legacy fixed list.
     """
 
     k = float(getattr(cfg, "standoff_relative_k", 0.0) or 0.0)
@@ -145,7 +155,133 @@ def _standoff_schedule(
         return tuple(float(v) for v in cfg.standoff_candidates_m)
     lo = float(getattr(cfg, "standoff_min_m", 0.30))
     hi = float(getattr(cfg, "standoff_max_m", 0.90))
-    return (float(min(max(k * largest, lo), hi)),)
+    near = float(min(max(k * largest, lo), hi))
+    schedule = [near]
+    framing = float(getattr(cfg, "standoff_framing_factor", 1.15) or 0.0)
+    fov_deg = float(getattr(cfg, "fov_deg", 58.7) or 0.0)
+    tan_half = math.tan(math.radians(fov_deg) * 0.5)
+    if framing > 0.0 and math.isfinite(tan_half) and tan_half > 1e-6:
+        far = float(min(max(framing * largest / (2.0 * tan_half), lo), hi))
+        if abs(far - near) >= 0.05:
+            schedule.append(far)
+    return tuple(schedule)
+
+
+def _focal_lengths_px(fov_deg: float, height: int) -> tuple[float, float]:
+    """Square-pixel focal length from the **vertical** FOV.
+
+    ``cfg.fov_deg`` is the vertical FOV (``2 atan(0.5 * height / fy)``; the
+    240x320 camera has 58.7 deg).  Deriving ``fx`` from the width here inflated
+    it by 320/240 = 1.333x and made the free-unknown frustum too narrow.
+    """
+
+    fy = (0.5 * float(height)) / math.tan(math.radians(float(fov_deg)) * 0.5)
+    return fy, fy
+
+
+def _base_xy_with_clearance(
+    base_xy: np.ndarray,
+    center_xy: np.ndarray,
+    surface_xy: np.ndarray,
+    clearance_m: float,
+    ring_min_m: float,
+    ring_max_m: float,
+) -> tuple[np.ndarray, float | None, bool]:
+    """Push a chassis stand out of the observed object, then clamp to the ring.
+
+    The surface points are the only object model available, so clearance is
+    checked in XY against **every observed SURFACE voxel**, not against an
+    assumed object centre or bounding box:
+
+    * if the nearest surface point is already ``clearance_m`` away, keep the
+      stand;
+    * otherwise push it radially away from that point until it is exactly
+      ``clearance_m`` away;
+    * clamp the result into ``[ring_min_m, ring_max_m]`` around the observed
+      object, because that ring is the only stand radius proven safe to drive;
+    * if the clamp pulls the stand back inside the clearance, the candidate is
+      *kept* and the caller flags it -- never silently dropped.
+
+    Returns ``(xy, measured_clearance_m_or_None, satisfied)``; ``None`` means no
+    surface was observed, so clearance is unknown rather than satisfied.
+    """
+
+    xy = np.asarray(base_xy, dtype=np.float64)[:2]
+    center = np.asarray(center_xy, dtype=np.float64)[:2]
+    points = np.asarray(surface_xy, dtype=np.float64)
+    if points.ndim != 2 or points.shape[0] == 0 or not (clearance_m > 0.0):
+        return xy, None, True
+    distances = np.linalg.norm(points - xy, axis=1)
+    nearest = int(np.argmin(distances))
+    closest = float(distances[nearest])
+    if closest >= clearance_m:
+        return xy, closest, True
+    away = xy - points[nearest]
+    away_norm = float(np.linalg.norm(away))
+    if away_norm <= 1e-9:
+        # Degenerate: the stand is exactly on a surface voxel in XY.  Fall back
+        # to the outward direction from the observed object's centre.
+        away = xy - center
+        away_norm = float(np.linalg.norm(away))
+    if away_norm <= 1e-9:
+        return xy, closest, False
+    pushed = points[nearest] + (away / away_norm) * float(clearance_m)
+    radial = pushed - center
+    radius = float(np.linalg.norm(radial))
+    if radius > 1e-6:
+        pushed = center + radial / radius * float(
+            np.clip(radius, ring_min_m, ring_max_m)
+        )
+    measured = float(np.min(np.linalg.norm(points - pushed, axis=1)))
+    return pushed, measured, bool(measured + 1e-9 >= clearance_m)
+
+
+def _gain_terms(
+    cfg: "CandidateGenerationConfig",
+    surface_gain: float,
+    new_surface_gain: float,
+    free_gain: float,
+) -> tuple[float, float, float]:
+    """The three capped gain terms, exactly as they enter the ranking total.
+
+    One place computes them so the feasibility queue, the metadata and the
+    final sort can never disagree about what ``predicted_total_gain`` means.
+    """
+
+    free_used = min(
+        float(free_gain),
+        cfg.free_gain_cap_ratio * float(surface_gain) + cfg.free_gain_cap_floor,
+    )
+    discovery_used = min(
+        float(new_surface_gain),
+        cfg.discovery_cap_ratio * float(surface_gain) + cfg.discovery_cap_floor,
+    )
+    total = (
+        cfg.discovery_weight * discovery_used
+        + float(surface_gain)
+        + cfg.free_unknown_weight * free_used
+    )
+    return free_used, discovery_used, total
+
+
+def _feasibility_rank_key(
+    total_gain: float, discovery_raw: float, source: str, candidate_id: str
+) -> tuple[float, float, float, str]:
+    """Feasibility-queue order: total, then the uncapped discovery, then source.
+
+    The capped discovery term makes ``total`` flatten out once new surface passes
+    the cap (``total`` becomes ``5.1*surface + 205``), so equal totals on that
+    plateau mean "the cap hid the difference", not "equally good".  The raw
+    discovery count restores the ordering inside the plateau without changing
+    any total or any calibrated weight.
+    """
+
+    return (
+        -float(total_gain),
+        -float(discovery_raw),
+        -SOURCE_PRIORITY.get(source, 0.0),
+        candidate_id,
+    )
 
 
 @dataclass(frozen=True)
@@ -174,18 +310,34 @@ class CandidateGenerationConfig:
     #: camera work-distance limits (observer properties), not object constants.
     #: Set ``standoff_relative_k = 0`` to reproduce the legacy fixed list.
     standoff_relative_k: float = 0.30
+    #: Second standoff: the distance at which the object's longest observed
+    #: extent fills ``standoff_framing_factor`` times the *vertical* field of
+    #: view (``2 atan(0.5 * height / fy)``).  This is the framing stand -- the
+    #: object fits the frame from any category, without a per-object size table.
+    standoff_framing_factor: float = 1.15
     standoff_min_m: float = 0.30
     standoff_max_m: float = 0.90
     eye_height_deltas_m: tuple[float, ...] = (-0.08, 0.00, 0.10, 0.22)
     azimuths: int = 8
     base_backoff_m: float = 0.55
     base_z_m: float = 0.30
-    #: Stands are snapped onto this ring around the workcell centre, mirroring the
-    #: M2-B4 view pool (``base_radii_m=(1.15, 1.45)``).  Driving from arbitrary
-    #: radii tipped the base in the live loop.
+    #: Stands are snapped onto a ring around the **observed object**, mirroring
+    #: the M2-B4 view pool's safe radii (``base_radii_m=(1.15, 1.45)``).  The
+    #: ring centre is the centroid of the SURFACE voxels seen this pass; it only
+    #: falls back to ``workspace_center_m`` when too little has been observed to
+    #: locate the object.  Driving from arbitrary radii tipped the base in the
+    #: live loop.  Ring radii are observer properties: camera work distance plus
+    #: chassis back-off, not the object's size.
     workspace_center_m: tuple[float, float, float] = (0.0, 0.0, 0.30)
     base_ring_min_m: float = 1.15
     base_ring_max_m: float = 1.45
+    #: Minimum XY clearance between a candidate chassis and any observed SURFACE
+    #: point.  A stand closer than this is pushed radially away from the nearest
+    #: surface point, then re-clamped to the safe ring; if the ring wins and the
+    #: clearance is still short the candidate is kept and flagged
+    #: ``base_clearance_satisfied=False`` instead of being silently dropped.
+    #: 0.45 m is a chassis/camera clearance (observer property).
+    base_min_object_clearance_m: float = 0.45
     eye_z_min_m: float = 0.12
     eye_z_max_m: float = 0.95
     max_patches: int = 8
@@ -233,12 +385,17 @@ class CandidateGenerationConfig:
     depth_max_m: float = 20.0
     start_goal_tolerance_m: float = 0.10
     arm_motion_weight: float = 0.15
-    #: Also draw poses from the proven M2-B4 view pool (ring stands, fixed
-    #: standoffs).  Geometric seeds generated from patch azimuths stress the arm
-    #: beyond what the shared feasibility check can verify; the pool poses are
-    #: execution-proven and inherit the baseline's motion safety.
-    use_legacy_view_pool: bool = True
-    pool_share: float = 0.55
+    #: **Historical comparison arm, OFF by default.**  Draws poses from the
+    #: M2-B4 view pool (ring stands, fixed 0.55 m standoffs).  Measured on the
+    #: M5 audit: on the 1.72 m fuselage this pool revealed 54.6 new surface
+    #: voxels per action versus 4.0 for the evidence-geometry pool (13.6x) --
+    #: an advantage that does *not* transfer to other objects, because those
+    #: stands encode that body's size.  Kept for reproduction: passing ``True``
+    #: together with ``pool_share > 0`` restores the historical arm.
+    use_legacy_view_pool: bool = False
+    #: Fraction of ``max_candidates`` reserved for the legacy pool.  0.0 turns it
+    #: off even when ``use_legacy_view_pool`` is True.
+    pool_share: float = 0.0
     patch_link_radius_m: float = 0.60
     #: Expected-depth-error prior.  ``None`` disables it (M4-2 behaviour); a
     #: float is the view-to-surface distance at which the prior equals 1.0.
@@ -669,12 +826,25 @@ class GlobalCandidateProvider:
         extent_m = _observed_extent_m(target_map)
         if extent_m is not None:
             targets = [replace(target, extent_m=extent_m) for target in targets]
+        # Ring centre: the object this pass actually observes, not the workcell
+        # origin.  ``surface_points()`` is the map's own evidence; fewer than 8
+        # voxels cannot locate an object, so the configured centre is kept then.
+        observed_surface = np.asarray(target_map.surface_points(), dtype=np.float64)
+        if observed_surface.shape[0] >= 8:
+            stand_center_xy = observed_surface[:, :2].mean(axis=0)
+        else:
+            observed_surface = np.zeros((0, 3), dtype=np.float64)
+            stand_center_xy = np.asarray(cfg.workspace_center_m, dtype=np.float64)[:2]
         # Interleave targets round-robin instead of letting the first (worst)
         # patch consume the whole global budget.  Audit finding: with 8->4->3
         # combinations the first target produced 96 seeds >= max_candidates and
         # every candidate came from one patch.
         per_target = [
-            self._seeds_for_target(target)[: int(cfg.max_seeds_per_target)]
+            self._seeds_for_target(
+                target,
+                stand_center_xy=stand_center_xy,
+                surface_points_xyz=observed_surface,
+            )[: int(cfg.max_seeds_per_target)]
             for target in targets
         ]
         for slot in range(max((len(group) for group in per_target), default=0)):
@@ -743,8 +913,11 @@ class GlobalCandidateProvider:
             gains = np.zeros((0,), dtype=np.int64)
             new_gains = np.zeros((0,), dtype=np.float64)
         boundary = free_unknown_boundary_centres(target_map)
-        fx = (0.5 * cfg.width) / math.tan(math.radians(fov_deg) * 0.5)
-        fy = fx
+        # ``fov_deg`` is the *vertical* FOV in both branches above (the camera's
+        # ``2 atan(0.5 * height / fy)``), so the focal length comes from the
+        # image height.  Deriving it from the width inflated fx by 320/240 =
+        # 1.333x and made the free-unknown frustum too narrow (task 6).
+        fx, fy = _focal_lengths_px(fov_deg, cfg.height)
         free_gains = [
             count_free_unknown_in_frustum(
                 boundary,
@@ -759,11 +932,34 @@ class GlobalCandidateProvider:
             for matrix in camera_matrices
         ]
 
+        # Pre-compute the gain terms once: the *feasibility queue* and the final
+        # candidate record must use identical numbers, and the queue needs them
+        # before any candidate object exists.
+        surface_gain_array = np.asarray(gains, dtype=np.int64)
+        new_surface_gain_array = np.asarray(new_gains, dtype=np.int64)
+        free_gain_array = np.asarray(free_gains, dtype=np.int64)
+        term_rows = [
+            _gain_terms(cfg, surface, new, free)
+            for surface, new, free in zip(
+                surface_gain_array.tolist(),
+                new_surface_gain_array.tolist(),
+                free_gain_array.tolist(),
+            )
+        ]
+        free_used_array = np.asarray([row[0] for row in term_rows], dtype=np.float64)
+        discovery_used_array = np.asarray([row[1] for row in term_rows], dtype=np.float64)
+        rank_total_array = np.asarray([row[2] for row in term_rows], dtype=np.float64)
+
+        # Order the feasibility queue by the same total the pool is ranked by.
+        # Source priority alone used to decide who gets one of the bounded IK
+        # checks, so a high-discovery candidate from a low-priority source could
+        # never reach the 48 checks.  Priority is now only a tie-breaker.
         order = sorted(
             range(len(seeds)),
-            key=lambda i: (
-                -SOURCE_PRIORITY.get(seeds[i].source, 0.0),
-                -int(gains[i]),
+            key=lambda i: _feasibility_rank_key(
+                rank_total_array[i],
+                float(new_surface_gain_array[i]),
+                seeds[i].source,
                 seeds[i].candidate_id,
             ),
         )
@@ -802,28 +998,18 @@ class GlobalCandidateProvider:
         checked = 0
         for index in order:
             seed = seeds[index]
-            surface_gain = int(gains[index])
-            new_surface_gain = int(new_gains[index])
-            free_gain = int(free_gains[index])
-            free_used = min(
-                float(free_gain),
-                cfg.free_gain_cap_ratio * float(surface_gain) + cfg.free_gain_cap_floor,
-            )
+            surface_gain = int(surface_gain_array[index])
+            new_surface_gain = int(new_surface_gain_array[index])
+            free_gain = int(free_gain_array[index])
+            free_used = float(free_used_array[index])
             # An unverifiable volume count must not own the score.  Measured
             # 2026-11-29 on the chair: a far "overview" pose promised 1514 new
             # surface voxels and delivered 197, yet the discovery term was 81% of
             # its ranking key, so it outranked views that delivered 812.  The
             # discovery term therefore gets the same plausibility cap the
             # free-unknown term has carried since M4-1.
-            discovery_used = min(
-                float(new_surface_gain),
-                cfg.discovery_cap_ratio * float(surface_gain) + cfg.discovery_cap_floor,
-            )
-            total_gain = (
-                cfg.discovery_weight * discovery_used
-                + float(surface_gain)
-                + cfg.free_unknown_weight * free_used
-            )
+            discovery_used = float(discovery_used_array[index])
+            total_gain = float(rank_total_array[index])
             quality_prior = quality_prior_for(cfg, float(seed.standoff_m))
             feasible: bool | None
             reason = "not_checked_budget"
@@ -910,9 +1096,12 @@ class GlobalCandidateProvider:
                         **dict(seed.metadata),
                         "free_gain_used_in_total": round(free_used, 3),
                         "free_gain_raw": int(free_gain),
+                        # Must be the term that actually entered the total (the
+                        # plausibility-capped one), not the raw voxel count.
                         "discovery_gain_used_in_total": round(
-                            cfg.discovery_weight * float(new_surface_gain), 3
+                            cfg.discovery_weight * float(discovery_used), 3
                         ),
+                        "discovery_gain_raw": int(new_surface_gain),
                         "discovery_weight": float(cfg.discovery_weight),
                         "quality_prior_reference_m": cfg.quality_prior_reference_m,
                     },
@@ -923,6 +1112,10 @@ class GlobalCandidateProvider:
             candidates.sort(
                 key=lambda c: (
                     -round(float(c.predicted_total_gain) * float(c.geometric_quality_prior), 6),
+                    # Same plateau argument as the feasibility queue: inside the
+                    # discovery cap the totals tie, and only the raw count can
+                    # say which view is worth more.
+                    -float(c.predicted_new_surface_voxels),
                     c.motion_cost if c.motion_cost is not None else 1e9,
                     c.candidate_id,
                 )
@@ -969,6 +1162,10 @@ class GlobalCandidateProvider:
             "feasibility_reasons": reasons,
             "score_cells_cap": cfg.max_score_cells,
             "fov_deg": float(fov_deg),
+            # Which centre the stands were snapped around, and on how much
+            # observed surface that decision rested (task 2 audit trail).
+            "base_ring_center_xy_m": [float(v) for v in stand_center_xy],
+            "surface_points_considered": int(observed_surface.shape[0]),
             "free_unknown_boundary_points": int(boundary.shape[0]),
             "grid_available": grid is not None,
             "start_pose_available": start_xy is not None,
@@ -1098,10 +1295,15 @@ class GlobalCandidateProvider:
         if points.shape[0] == 0:
             return []
         centroid = points.mean(axis=0)
+        # For a concave object the raw centroid can sit in air or inside the
+        # shell; snapping it to the nearest observed SURFACE voxel keeps the
+        # fallback aim on something that actually exists.  Single argmin, no
+        # extra dependency, and the source label stays the same.
+        nearest = points[int(np.argmin(np.sum((points - centroid) ** 2, axis=1)))]
         return [
             _Target(
                 source=SOURCE_FALLBACK_SCAN,
-                point_world_m=(float(centroid[0]), float(centroid[1]), float(centroid[2])),
+                point_world_m=(float(nearest[0]), float(nearest[1]), float(nearest[2])),
                 patch_ids=(),
                 frontier_ids=(),
                 directions=(),
@@ -1165,20 +1367,43 @@ class GlobalCandidateProvider:
                     target_point_world=(float(target[0]), float(target[1]), float(target[2])),
                     target_patch_ids=patch_ids,
                     target_frontier_ids=(),
-                    standoff_m=float(cfg.standoff_m),
+                    # The pool's per-view standoff is *not* ``cfg.standoff_m``:
+                    # the eye-to-target distance is fixed by the view pose, and
+                    # this value feeds both the quality prior and the executor.
+                    # Report the measured distance (task 4).
+                    standoff_m=float(
+                        np.linalg.norm(
+                            np.asarray(view.camera_pose.translation, dtype=np.float64) - target
+                        )
+                    ),
                     metadata={
                         "provider": "legacy_view_pool",
                         "provenance": "legacy_pool",
                         "pool_family": getattr(view, "kind", ""),
                         "pool_candidate_id": str(view.candidate_id),
                         "patch_distance_m": best_distance,
+                        "standoff_source": "measured",
                     },
                 )
             )
         seeds.sort(key=lambda seed: (-SOURCE_PRIORITY.get(seed.source, 0.0), seed.candidate_id))
         return seeds
 
-    def _seeds_for_target(self, target: _Target) -> list[_Seed]:
+    def _seeds_for_target(
+        self,
+        target: _Target,
+        *,
+        stand_center_xy: np.ndarray | None = None,
+        surface_points_xyz: np.ndarray | None = None,
+    ) -> list[_Seed]:
+        """Poses for one target; the ring centre and object surface come from ``generate()``.
+
+        ``stand_center_xy`` is this pass's observed SURFACE centroid, and
+        ``surface_points_xyz`` the observed surface itself.  Both are passed in
+        because they are observation facts computed once per pool, not
+        properties of a target.
+        """
+
         cfg = self.config
         seeds: list[_Seed] = []
         point = np.asarray(target.point_world_m, dtype=np.float64)
@@ -1223,10 +1448,19 @@ class GlobalCandidateProvider:
                         continue
                     back = back / back_norm
                     base_xy = eye[:2] + float(cfg.base_backoff_m) * back[:2]
-                    # Snap the stand onto the M2-B4 safe ring around the workcell
-                    # centre.  Unsafe stands away from the ring are what made the
-                    # base tip during driving (base_tilt_exceeded).
-                    center = np.asarray(cfg.workspace_center_m, dtype=np.float64)[:2]
+                    # Ring centre = the object observed this pass, not the
+                    # workcell origin (an object that is not at the origin would
+                    # otherwise be ringed off-centre).  Falls back to the
+                    # configured centre only when no surface was observed.
+                    center = (
+                        np.asarray(stand_center_xy, dtype=np.float64)[:2]
+                        if stand_center_xy is not None
+                        else np.asarray(cfg.workspace_center_m, dtype=np.float64)[:2]
+                    )
+                    # Snap the stand onto the M2-B4 safe ring.  Unsafe stands away
+                    # from the ring are what made the base tip during driving
+                    # (base_tilt_exceeded).  The radii are observer properties:
+                    # camera work distance plus chassis back-off.
                     radial = np.asarray(base_xy, dtype=np.float64) - center
                     radius = float(np.linalg.norm(radial))
                     if radius > 1e-6:
@@ -1234,6 +1468,22 @@ class GlobalCandidateProvider:
                             np.clip(radius, cfg.base_ring_min_m, cfg.base_ring_max_m)
                         )
                         base_xy = center + radial / radius * clamped
+                    # Keep the chassis out of the observed object, then restore
+                    # the safe ring -- in that order, as the ring is the driving
+                    # constraint and the clearance the object one.
+                    surface_xy = (
+                        np.asarray(surface_points_xyz, dtype=np.float64)[:, :2]
+                        if surface_points_xyz is not None and len(surface_points_xyz)
+                        else np.zeros((0, 2), dtype=np.float64)
+                    )
+                    base_xy, base_clearance_m, base_clearance_ok = _base_xy_with_clearance(
+                        base_xy,
+                        center,
+                        surface_xy,
+                        float(cfg.base_min_object_clearance_m),
+                        float(cfg.base_ring_min_m),
+                        float(cfg.base_ring_max_m),
+                    )
                     yaw = math.atan2(point[1] - base_xy[1], point[0] - base_xy[0])
                     base = _yaw_transform(float(base_xy[0]), float(base_xy[1]), yaw, float(cfg.base_z_m))
                     anchor = target.patch_ids[0] if target.patch_ids else (target.frontier_ids[0] if target.frontier_ids else "fb")
@@ -1266,6 +1516,15 @@ class GlobalCandidateProvider:
                                 "direction": None if direction is None else [float(v) for v in unit],
                                 "eye_height_delta_m": float(delta),
                                 "target_normal_used": False,
+                                # Clearance is a *measured* fact about the final
+                                # stand; False means "kept but too close", not
+                                # "rejected".
+                                "base_clearance_satisfied": bool(base_clearance_ok),
+                                "base_clearance_m": (
+                                    None
+                                    if base_clearance_m is None
+                                    else round(float(base_clearance_m), 4)
+                                ),
                             },
                         )
                     )

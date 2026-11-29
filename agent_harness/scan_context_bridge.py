@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from .decisions import _cooling_failed_candidate_ids
 from .vlm_contracts import (
     CandidateProposal,
     EvidenceFamily,
@@ -117,15 +118,17 @@ def snapshot_to_scan_context(snapshot: Mapping[str, Any]) -> ScanContext:
     )
 
     candidates: list[CandidateProposal] = []
-    failed_ids = {
-        str(item.get("candidate_id"))
-        for item in (history.get("failed_candidates") or ())
-        if isinstance(item, Mapping) and item.get("candidate_id")
-    }
+    # A failed candidate leaves the proposal list only while it is cooling.
+    # ``decisions.py`` owns that window (it rejects SELECT_VIEW of a cooling id
+    # as ``candidate_known_failed`` and lets the id return afterwards), so the
+    # context mirrors it exactly: dropping ids forever here made the pool's
+    # retry after the cooldown unreachable, because the validator then saw a
+    # candidate the context never offered.
+    cooling_ids = _cooling_failed_candidate_ids(snapshot)
     for item in views.get("candidate_list") or ():
         if not isinstance(item, Mapping):
             continue
-        if str(item.get("candidate_id")) in failed_ids:
+        if str(item.get("candidate_id")) in cooling_ids:
             continue
         gains = _mapping(item.get("expected_information_gain"))
         feasibility = _mapping(item.get("motion_feasibility"))

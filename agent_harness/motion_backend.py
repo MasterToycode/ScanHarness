@@ -79,6 +79,11 @@ class CameraPoseGoal:
     #: base matches the one feasibility was computed for.
     base_pose_world: tuple[tuple[float, ...], ...] | None = None
     standoff_m: float | None = None
+    #: World point the camera should aim at (the candidate's target point), or
+    #: ``None`` when the decision named no explicit target.  The safety gate uses
+    #: it for the work-distance check; a backend that cannot place the optical
+    #: axis exactly there may ignore it.
+    look_at_world: tuple[float, float, float] | None = None
 
     def __post_init__(self) -> None:
         matrix = np.asarray(self.pose_world_optical, dtype=np.float64)
@@ -89,6 +94,13 @@ class CameraPoseGoal:
         object.__setattr__(
             self, "pose_world_optical", tuple(tuple(float(v) for v in row) for row in matrix)
         )
+        if self.look_at_world is not None:
+            point = np.asarray(self.look_at_world, dtype=np.float64).reshape(-1)
+            if point.shape != (3,):
+                raise ValueError("look_at_world must have 3 components")
+            if not np.all(np.isfinite(point)):
+                raise ValueError("look_at_world contains non-finite values")
+            object.__setattr__(self, "look_at_world", tuple(float(v) for v in point))
 
 
 @dataclass(frozen=True)
@@ -299,6 +311,7 @@ class LegacyMotionBackend:
             action_id=f"{plan.plan_id}_move_to_view",
             action_type=ActionType.MOVE_TO_VIEW,
             target_camera_pose_world=target,
+            look_at_world=plan.goal.look_at_world,
         )
         result = self._simulator.execute(action)
 

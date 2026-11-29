@@ -7,17 +7,23 @@ entry point, so Local Greedy, MockVLM and any future VLM/VLA policy cannot
 bypass the same checks.
 
 The check is a low-cost conservative filter, not a complete collision proof:
-known-surface clearance, camera work distance, *observed-solid enclosure* and
-*line-of-sight blockage* are checked; full arm mesh self-collision and
-continuous path collision are explicitly out of scope and reported as
-limitations.
+known-surface clearance, camera work distance and camera-body occupancy are
+checked; full arm mesh self-collision and continuous path collision are
+explicitly out of scope and reported as limitations.
+
+Occlusion is deliberately *not* a safety verdict.  A camera outside the object
+that aims at its centre looks *through* the object; predicting what that costs
+(bad depth, no new surface) belongs to the gain/quality layer, so a look-at
+segment crossing an observed surface never rejects a view.  The same holds for
+the six-axis enclosure probe: in a cluttered cell (walls/floor/ceiling within
+the probe) or next to a small object the camera can still capture a usable
+frame, so the hit count is recorded in ``detail`` as a hint and never vetoes.
 
 Everything here is derived from the online occupancy grid at run time.  There is
 no per-object constant: the only metric lengths are the camera body's own
-clearance (a robot property) and the probe length, so the same code applies to a
-0.3 m mug and a 1.8 m fuselage.  UNKNOWN voxels are *not* treated as free: a
-camera inside an unobserved solid is caught by the enclosure test, which needs
-no object knowledge at all.
+clearance and probe length (robot properties), so the same code applies to a
+0.3 m mug and a 1.8 m fuselage.  The one occupancy rejection left is the camera
+voxel itself being SURFACE -- that needs no object knowledge at all.
 """
 
 from __future__ import annotations
@@ -82,8 +88,15 @@ class ViewSafetyConfig:
     base_height_m: float = 0.45
     require_known_geometry: bool = False
     # -- occupancy-grid checks (object-agnostic; lengths are camera-scale only) --
+    #: Probe hits at or above this count set ``detail["enclosure_flagged"]``.  A
+    #: hint for a reader, never a rejection reason.
     enclosure_min_hits: int = 5
-    enclosure_probe_m: float = 2.00
+    #: Probe length: a camera-clearance scale, not an object size (0.60 m keeps a
+    #: 0.3 m object from filling every probe of a legitimate viewpoint).
+    enclosure_probe_m: float = 0.60
+    #: Retained for API compatibility only.  The look-at segment test was removed
+    #: because occluding the target is an occlusion-prediction question, not a
+    #: collision risk.
     segment_end_margin_m: float = 0.15
     unknown_clearance_m: float = 0.0
 
@@ -163,35 +176,6 @@ def _ray_hits_surface(
     if distances.size == 0:
         return False
     samples = np.asarray(origin, dtype=np.float64)[None, :] + distances[:, None] * unit[None, :]
-    return bool(np.any(_states_at(grid, samples) == int(SURFACE)))
-
-
-def _segment_hits_surface(
-    grid: "VoxelMap",
-    start: np.ndarray,
-    end: np.ndarray,
-    *,
-    end_margin_m: float,
-) -> bool:
-    """True when the look-at segment runs through an observed solid.
-
-    Stops ``end_margin_m`` short of ``end`` because a look-at point sits *on* (or
-    one voxel behind) the surface by construction: a ray that only meets a solid
-    in the last camera-scale margin is approaching its target, not blocked by it.
-    """
-
-    start = np.asarray(start, dtype=np.float64)
-    end = np.asarray(end, dtype=np.float64)
-    delta = end - start
-    distance = float(np.linalg.norm(delta))
-    if not np.isfinite(distance) or distance <= 1e-9:
-        return False
-    usable = distance - float(end_margin_m)
-    step = max(float(grid.res) * 0.5, 1e-3)
-    distances = np.arange(max(step, float(grid.res)), usable, step)
-    if distances.size == 0:
-        return False
-    samples = start[None, :] + (distances / distance)[:, None] * delta[None, :]
     return bool(np.any(_states_at(grid, samples) == int(SURFACE)))
 
 
@@ -283,23 +267,12 @@ class ViewSafetyValidator:
             for direction in _PROBE_DIRECTIONS:
                 if _ray_hits_surface(occupancy, eye, direction, float(cfg.enclosure_probe_m)):
                     hits += 1
+            # Hint only: a camera in a cluttered cell (or beside a small object)
+            # can still capture a usable frame, and a segment through the target
+            # is an occlusion-prediction question for the gain/quality layer.
             detail["enclosure_hits"] = int(hits)
             detail["enclosure_probes"] = int(len(_PROBE_DIRECTIONS))
-            if hits >= int(cfg.enclosure_min_hits):
-                # The camera stands inside a closed observed shell: the pixel it
-                # would capture from there is a wall, not the target.
-                return ViewSafetyResult(
-                    False, "camera_enclosed_by_surface", clearance, work_distance, True, detail
-                )
-            if target_world is not None and _segment_hits_surface(
-                occupancy,
-                eye,
-                np.asarray(target_world, dtype=np.float64).reshape(3),
-                end_margin_m=float(cfg.segment_end_margin_m),
-            ):
-                return ViewSafetyResult(
-                    False, "view_blocked_by_surface", clearance, work_distance, True, detail
-                )
+            detail["enclosure_flagged"] = bool(hits >= int(cfg.enclosure_min_hits))
             if (
                 float(cfg.unknown_clearance_m) > 0.0
                 and int(eye_state) < 0

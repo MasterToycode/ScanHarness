@@ -21,5 +21,7 @@
   "high_confidence": 0.6,
   "min_decision_steps": 12,
   "stable_rounds": 2,
+  "strict_coverage_gate": false,
+  "failure_window_steps": 5,
   "version": "m5.completion.v2"
 }

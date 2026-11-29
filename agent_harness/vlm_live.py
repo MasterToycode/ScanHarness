@@ -581,6 +581,226 @@ def _recent_gains(history: Mapping[str, Any]) -> Any:
     return "UNKNOWN"
 
 
+#: Keys copied from a ``metadata.region_index`` row into the one canonical
+#: region table.  The old prompt projected a stale whitelist (``role``,
+#: ``observed_surface_fraction``, ``fine_surface_count``, ``frontier_voxel_count``,
+#: ``last_visited_map_version``) whose names do not exist in the live rows, so it
+#: emitted many ``null`` values while dropping fields the rows really carry.
+_REGION_PROMPT_KEYS: tuple[str, ...] = (
+    "region_id",
+    "role",
+    "status",
+    "cell",
+    "center",
+    "bounds_lo",
+    "bounds_hi",
+    "observed_fraction",
+    "coverage",
+    "observed_surface_count",
+    "expected_presence",
+    "expected_confidence",
+    "hypothesis_confidence",
+    "evidence_source",
+    "structural_hypothesis",
+    "feasible_candidate_count",
+    "rejected_candidate_count",
+    "revisit_count",
+    "fine_support_ratio",
+    "level",
+    "parent_region_id",
+    "blocked_reason",
+    "priority",
+    "frontier_voxel_count",
+    "done_surface_count",
+    "observation_count",
+    "first_observed_step",
+    "last_observed_step",
+    "angular_diversity",
+)
+
+#: Legacy ``target_map`` region rows use ``*_m`` bounds; map them to one name.
+_LEGACY_REGION_FIELDS: tuple[tuple[str, str], ...] = (
+    ("bounds_lo_m", "bounds_lo"),
+    ("bounds_hi_m", "bounds_hi"),
+)
+
+#: Lower tier means more urgent: active gaps, then fine-scan, coarse, completed.
+_REGION_STATUS_PRIORITY: dict[str, int] = {
+    "UNOBSERVED": 0,
+    "UNKNOWN": 0,
+    "UNRESOLVED": 0,
+    "NEEDS_FINE_SCAN": 1,
+    "COARSE_OBSERVED": 2,
+    "UNCERTAIN": 2,
+    "WELL_RECONSTRUCTED": 3,
+}
+
+#: The old projection also capped the table at 48 rows; keep that cap after the
+#: merge so one pathological run cannot blow up the request.
+_MAX_REGION_ROWS_IN_PROMPT = 48
+
+#: ``object_model.geometry`` repeats the object frame; only these fields are new.
+_OBJECT_MODEL_GEOMETRY_KEYS: tuple[str, ...] = ("cell_size_m", "grid_bins")
+
+#: ``object_model`` fields that have no duplicate copy elsewhere in the payload.
+_OBJECT_MODEL_PROMPT_KEYS: tuple[str, ...] = (
+    "coverage",
+    "surface",
+    "notes",
+    "version",
+    "structural_hypotheses",
+)
+
+#: ``coarse_model`` repeats ``object_frame``/``coarse_readiness``/``band_coverage``
+#: verbatim; only these keys have no canonical copy elsewhere.
+_COARSE_MODEL_PROMPT_KEYS: tuple[str, ...] = (
+    "availability",
+    "coarse_map",
+    "counts_by_status",
+    "region_table_version",
+)
+
+#: History records previously carried audit-only ids plus a repeated constant
+#: definition; only decision-relevant fields stay in the prompt.
+_HISTORY_DECISION_KEYS: tuple[str, ...] = (
+    "step",
+    "action",
+    "candidate_id",
+    "executed_candidate_id",
+    "target_patch_ids",
+    "target_region_ids",
+    "validation_ok",
+    "gain_available",
+    "predicted_surface_gain",
+    "predicted_new_surface_voxels",
+    "predicted_total_gain",
+    "actual_new_surface_voxels",
+    "actual_new_free_voxels",
+    "prediction_error",
+    "position_error_m",
+    "map_version",
+    "reason",
+)
+
+
+def _region_sort_key(row: Mapping[str, Any]) -> tuple[int, float, float, float, str]:
+    """Rank active regions: gaps first, then least observed, then most frontier."""
+
+    status = str(row.get("status") or "")
+    tier = _REGION_STATUS_PRIORITY.get(status, 2)
+    observed = row.get("observed_fraction")
+    if observed is None:
+        observed = row.get("coverage")
+    try:
+        observed = float(observed) if observed is not None else (0.0 if tier == 0 else 1.0)
+    except (TypeError, ValueError):
+        observed = 1.0
+    try:
+        frontier = float(row.get("frontier_voxel_count") or 0.0)
+    except (TypeError, ValueError):
+        frontier = 0.0
+    try:
+        priority = float(row.get("priority") or 99.0)
+    except (TypeError, ValueError):
+        priority = 99.0
+    return (tier, observed, -frontier, priority, str(row.get("region_id") or ""))
+
+
+def _region_prompt_rows(meta: Mapping[str, Any], target: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Merge the three region representations into one canonical table.
+
+    ``metadata.region_index`` (generic object grid) and
+    ``target_map.observed_regions`` / ``unknown_regions`` (legacy fuselage grid)
+    can name the same region; the old prompt serialised all of them plus
+    ``object_model.unobserved_cells``.  Merging by ``region_id`` keeps every field
+    once.  Completed ``WELL_RECONSTRUCTED`` rows are not listed: no decision
+    should revisit them, and their aggregate count stays in
+    ``coarse_model.counts_by_status``.
+    """
+
+    rows: list[dict[str, Any]] = []
+    by_id: dict[str, dict[str, Any]] = {}
+    for raw in meta.get("region_index") or ():
+        if not isinstance(raw, Mapping):
+            continue
+        region_id = str(raw.get("region_id") or "")
+        if not region_id:
+            continue
+        row = _present_fields(raw, _REGION_PROMPT_KEYS)
+        rows.append(row)
+        by_id[region_id] = row
+    for key in ("observed_regions", "unknown_regions"):
+        for raw in target.get(key) or ():
+            if not isinstance(raw, Mapping):
+                continue
+            region_id = str(raw.get("region_id") or "")
+            if not region_id:
+                continue
+            present = {
+                name: value
+                for name, value in raw.items()
+                if value is not None and name != "priority_basis"
+            }
+            for legacy_key, prompt_key in _LEGACY_REGION_FIELDS:
+                if raw.get(legacy_key) is not None:
+                    present[prompt_key] = raw[legacy_key]
+                present.pop(legacy_key, None)
+            row = by_id.get(region_id)
+            if row is None:
+                row = {"region_id": region_id, **present}
+                rows.append(row)
+                by_id[region_id] = row
+            else:
+                for name, value in present.items():
+                    row.setdefault(name, value)
+    object_model = meta.get("object_model")
+    if isinstance(object_model, Mapping):
+        for cell in object_model.get("unobserved_cells") or ():
+            if not isinstance(cell, Mapping):
+                continue
+            row = by_id.get(str(cell.get("region_id") or ""))
+            if row is None:
+                continue
+            for name in ("cell", "hypothesis_confidence", "evidence_source"):
+                if row.get(name) is None and cell.get(name) is not None:
+                    row[name] = cell[name]
+    rows.sort(key=_region_sort_key)
+    active = [
+        row
+        for row in rows
+        if _REGION_STATUS_PRIORITY.get(str(row.get("status") or ""), 2) < 3
+    ]
+    return active[:_MAX_REGION_ROWS_IN_PROMPT]
+
+
+def _history_prompt_row(record: Any) -> dict[str, Any]:
+    """Trim one history record to its decision-relevant fields."""
+
+    row = _present_fields(record, _HISTORY_DECISION_KEYS)
+    if row.get("executed_candidate_id") == row.get("candidate_id"):
+        row.pop("executed_candidate_id", None)
+    return row
+
+
+def _dedupe_history_reasons(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep only the newest copy of an exactly repeated decision reason.
+
+    The recorder caps reasons at 240 characters; a model that repeats the same
+    rationale every step otherwise pays for that paragraph in every record.
+    """
+
+    latest: dict[str, int] = {}
+    for position, row in enumerate(rows):
+        reason = row.get("reason")
+        if not isinstance(reason, str) or not reason:
+            continue
+        previous = latest.get(reason)
+        if previous is not None:
+            rows[previous].pop("reason", None)
+        latest[reason] = position
+    return rows
+
+
 class LiveWorldToolRegistry:
     """Read-only tools over the *live* world model.
 
@@ -1554,16 +1774,13 @@ class RealVLMPolicy:
         history = snapshot.get("agent_history") or {}
         candidates = list((snapshot.get("candidate_views") or {}).get("candidate_list") or ())
         feasible = [c for c in candidates if isinstance(c, Mapping) and c.get("feasible") is not False]
-        # Order by total gain (which already weights discovery above completion):
-        # sorting on completion alone let a high-completion / zero-discovery view
-        # crowd the genuinely informative one out of the truncated prompt list.
-        feasible.sort(
-            key=lambda c: (
-                -float(c.get("predicted_total_gain") or 0.0),
-                -float(c.get("predicted_new_surface_voxels") or 0.0),
-                float(c.get("motion_cost") or 1e9),
-            )
-        )
+        # DO NOT re-sort by ``predicted_total_gain`` (or by any other raw gain).
+        # ``scan_loop_v2`` already ranked this pool with ``SourceCalibration``:
+        # the calibrated totals and the order it passed in are the decision
+        # signal, while the raw per-candidate gains are NOT comparable across
+        # sources.  Re-sorting here silently discarded that calibration and also
+        # changed which candidates survived the prompt cap.  Upstream order is
+        # authoritative; ``rank`` below only exposes it to the model.
         worst = list(target.get("patches") or ())
         worst.sort(key=lambda p: float(p.get("completeness_score") or 0.0))
         aggregates: dict[str, Any] = {}
@@ -1578,8 +1795,22 @@ class RealVLMPolicy:
         index = evidence.get("evidence_index") or {}
         refs = [key for key in index if key.endswith(".aggregate") or ".patch_" in key]
         refs = refs[:60]
-        regions = list(target.get("observed_regions") or ())
-        unknown_regions = list(target.get("unknown_regions") or ())
+        region_rows = _region_prompt_rows(meta, target)
+        coarse_model = meta.get("coarse_model")
+        if isinstance(coarse_model, Mapping):
+            coarse_prompt = _present_fields(coarse_model, _COARSE_MODEL_PROMPT_KEYS)
+        else:
+            coarse_prompt = {"availability": "unavailable"}
+        object_model = meta.get("object_model")
+        if isinstance(object_model, Mapping):
+            object_prompt = _present_fields(object_model, _OBJECT_MODEL_PROMPT_KEYS)
+            geometry = object_model.get("geometry")
+            if isinstance(geometry, Mapping):
+                object_prompt["geometry"] = _present_fields(
+                    geometry, _OBJECT_MODEL_GEOMETRY_KEYS
+                )
+        else:
+            object_prompt = {"availability": "unavailable"}
         body = {
             "snapshot": {
                 "snapshot_id": meta.get("snapshot_id"),
@@ -1607,39 +1838,13 @@ class RealVLMPolicy:
             },
             "evidence_aggregates": aggregates,
             "worst_patches": worst[: self.config.max_patches_in_prompt],
-            "regions_observed": regions[: self.config.max_regions_in_prompt],
-            "regions_unknown": unknown_regions[: self.config.max_regions_in_prompt],
-            "region_index": [
-                {
-                    key: row.get(key)
-                    for key in (
-                        "region_id",
-                        "role",
-                        "status",
-                        "cell",
-                        "expected_presence",
-                        "expected_confidence",
-                        "evidence_source",
-                        "observed_surface_count",
-                        "observed_surface_fraction",
-                        "fine_surface_count",
-                        "fine_support_ratio",
-                        "frontier_voxel_count",
-                        "feasible_candidate_count",
-                        "rejected_candidate_count",
-                        "revisit_count",
-                        "last_visited_map_version",
-                        "blocked_reason",
-                        "bounds_lo",
-                        "bounds_hi",
-                    )
-                }
-                for row in (meta.get("region_index") or [])[:48]
-                if isinstance(row, Mapping)
-            ],
-            "coarse_model": meta.get("coarse_model") or {"availability": "unavailable"},
+            # One canonical region table: metadata.region_index + target_map
+            # observed/unknown rows, merged by id; completed rows are only counted
+            # in coarse_model.counts_by_status (see _region_prompt_rows).
+            "region_index": region_rows,
+            "coarse_model": coarse_prompt,
             "object_frame": meta.get("object_frame") or {"availability": "unavailable"},
-            "object_model": meta.get("object_model") or {"availability": "unavailable"},
+            "object_model": object_prompt,
             "last_action_feedback": meta.get("last_action_feedback") or {},
             "band_coverage": meta.get("band_coverage") or {},
             "coarse_readiness": meta.get("coarse_readiness") or {},
@@ -1647,6 +1852,8 @@ class RealVLMPolicy:
             "robot": _robot_prompt_block(robot, meta),
             "candidates": [
                 {
+                    # Upstream (calibrated) order; rank is display metadata only.
+                    "rank": rank,
                     "candidate_id": c.get("candidate_id"),
                     "source": c.get("source"),
                     "predicted_surface_gain": c.get("predicted_surface_gain"),
@@ -1678,7 +1885,9 @@ class RealVLMPolicy:
                     ),
                     "target_region_ids": c.get("target_region_ids") or [],
                 }
-                for c in feasible[: self.config.max_candidates_in_prompt]
+                for rank, c in enumerate(
+                    feasible[: self.config.max_candidates_in_prompt], start=1
+                )
             ],
             "candidate_counts": {
                 "visible": len(candidates),
@@ -1686,9 +1895,14 @@ class RealVLMPolicy:
                 "total": (snapshot.get("candidate_views") or {}).get("total_candidates"),
             },
             "history": {
-                "recent_decisions": list(history.get("recent_decisions") or ())[
-                    -self.config.max_history_in_prompt :
-                ],
+                "recent_decisions": _dedupe_history_reasons(
+                    [
+                        _history_prompt_row(record)
+                        for record in list(history.get("recent_decisions") or ())[
+                            -self.config.max_history_in_prompt :
+                        ]
+                    ]
+                ),
                 "failed_candidates": list(history.get("failed_candidates") or ())[
                     -self.config.max_history_in_prompt :
                 ],
@@ -1705,13 +1919,17 @@ class RealVLMPolicy:
                 "geometric_quality_prior = (0.45 / standoff_m)^2 clipped to [0.05, 1]; it is a distance prior on expected depth error, not a measurement",
                 "quality_adjusted_gain = predicted_total_gain * geometric_quality_prior; prefer high quality-adjusted gain when gains are close",
                 "accumulated_points growth is raw measurement, NOT coverage growth",
-                "object_model is the persistent sensor-grounded belief: measured geometry, coverage, unobserved cells, structural hypotheses; unobserved cells are NOT missing parts",
+                "object_model is the persistent sensor-grounded belief: measured geometry, coverage, structural hypotheses; its unobserved cells are merged into region_index and are NOT missing parts",
                 "last_action_feedback reports what the previous action actually measured; use it to keep or revise a hypothesis instead of repeating the same target",
-                "region_index is the authoritative region table (status/frontier/bounds); target_region_ids bind a candidate to those ids",
+                "region_index is the single authoritative region table (merged metadata.region_index and target_map observed/unknown rows); priority 1=frontier_unresolved, 2=unknown, 3=resolved (planning heuristic only); completed WELL_RECONSTRUCTED regions appear only as coarse_model.counts_by_status; at most 48 worst active rows; target_region_ids bind a candidate to these ids",
+                "history.prediction_error = predicted_surface_gain - actual_new_surface_voxels",
                 "environment fields are read from occupancy_summary/obstacles/bounds_*_m; a missing value is null and named in environment.unavailable, never 0",
             ],
         }
-        return json.dumps(body, ensure_ascii=False, indent=2, default=str)
+        # One-line JSON: indentation is pure formatting, not information, and it
+        # was ~29% of the pre-change user message.  Default separators keep
+        # ``"key": value`` spacing that operators and older tests grep for.
+        return json.dumps(body, ensure_ascii=False, default=str)
 
     # -- API -------------------------------------------------------------
     def _chat(

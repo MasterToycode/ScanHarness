@@ -161,6 +161,27 @@ def _pose_matrix(pose: Any) -> tuple[tuple[float, ...], ...]:
     return tuple(tuple(float(v) for v in row) for row in matrix)
 
 
+def _look_at_point(candidate: Any) -> tuple[float, float, float] | None:
+    """World aim point a candidate carries, or ``None`` when it has none.
+
+    The candidate's ``target_point_world`` is what the safety gate needs for its
+    work-distance check; a malformed point is dropped rather than guessed.
+    """
+
+    if candidate is None:
+        return None
+    point = getattr(candidate, "target_point_world", None)
+    if point is None:
+        return None
+    try:
+        arr = np.asarray(point, dtype=np.float64).reshape(-1)
+    except (TypeError, ValueError):
+        return None
+    if arr.shape != (3,) or not bool(np.all(np.isfinite(arr))):
+        return None
+    return (float(arr[0]), float(arr[1]), float(arr[2]))
+
+
 class DecisionExecutor:
     """Turn one validated :class:`ScanDecision` into motion (or a refusal)."""
 
@@ -302,6 +323,7 @@ class DecisionExecutor:
             if candidate is None
             else getattr(candidate, "base_pose_world", None),
             standoff_m=None if candidate is None else getattr(candidate, "standoff_m", None),
+            look_at_world=_look_at_point(candidate),
             metadata={
                 "action": action.value,
                 "executor_version": EXECUTOR_VERSION,
@@ -332,6 +354,7 @@ class DecisionExecutor:
                     map_version=int(context.map_version),
                     base_pose_world=getattr(alternative_candidate, "base_pose_world", None),
                     standoff_m=getattr(alternative_candidate, "standoff_m", None),
+                    look_at_world=_look_at_point(alternative_candidate),
                     metadata=dict(goal.metadata, retry=True),
                 )
                 alternative_plan = self.backend.plan(alternative_goal)

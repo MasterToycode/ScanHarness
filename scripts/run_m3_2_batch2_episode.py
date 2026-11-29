@@ -192,6 +192,9 @@ def main() -> int:
         provider_kwargs: dict[str, object] = {"max_candidates": int(args.candidate_limit)}
         if args.pool_share is not None:
             provider_kwargs["pool_share"] = float(args.pool_share)
+            # An explicit share only means anything for the legacy pool, whose
+            # default is now off; keep the documented ablation CLI working.
+            provider_kwargs["use_legacy_view_pool"] = True
         if args.no_legacy_pool:
             provider_kwargs["use_legacy_view_pool"] = False
         provider = GlobalCandidateProvider(CandidateGenerationConfig(**provider_kwargs))

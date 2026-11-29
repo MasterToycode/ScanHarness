@@ -18,6 +18,7 @@ from agent_harness.completion_gate_v2 import (
     VERDICT_INCOMPLETE,
     VERDICT_STOP_BUDGET,
     VERDICT_STOP_EXECUTION_FAILURE,
+    VERDICT_SATURATED,
     VERDICT_UNCERTAIN,
     CompletionGateV2,
     CompletionGateV2Config,
@@ -108,6 +109,39 @@ def _residual(**overrides):
 
 def _structural(**overrides):
     return _evidence(StructuralEvidence, _structural_metrics(), **overrides)
+
+
+def _strict_config():
+    """The pre-2026-11 hard-coverage mode; an explicit opt-in, never the default."""
+
+    return CompletionGateV2Config(strict_coverage_gate=True)
+
+
+def _coverage_strict(**overrides):
+    data = _coverage_metrics()
+    data.update(overrides)
+    return CoverageEvidence.from_metrics(data, config=_strict_config())
+
+
+def _structural_strict(**overrides):
+    data = _structural_metrics()
+    data.update(overrides)
+    return StructuralEvidence.from_metrics(data, config=_strict_config())
+
+
+def _coverage_with_pending_work(**overrides):
+    """Coverage that still has worthwhile unobserved surface (high-value > max).
+
+    A failing class alone does not make a scan *saturated*: saturation also
+    requires that no high-value unobserved region is left.  Tests about
+    ``INCOMPLETE`` therefore keep a real target pending, which is what separates
+    "keep scanning" from "stopping adds nothing".
+    """
+
+    data = _coverage_metrics()
+    data["high_value_unobserved_count"] = 6.0
+    data.update(overrides)
+    return CoverageEvidence.from_metrics(data)
 
 
 def _all_pass():
@@ -215,6 +249,8 @@ class TestConstants(unittest.TestCase):
         self.assertEqual(cfg.high_confidence, 0.6)
         self.assertEqual(cfg.min_decision_steps, 12)
         self.assertEqual(cfg.stable_rounds, 2)
+        self.assertFalse(cfg.strict_coverage_gate)
+        self.assertEqual(cfg.failure_window_steps, 5)
         self.assertEqual(cfg.version, GATE_VERSION)
 
     def test_config_is_frozen(self):
@@ -229,6 +265,10 @@ class TestConstants(unittest.TestCase):
             CompletionGateV2Config(stable_rounds=0)
         with self.assertRaises(ValueError):
             CompletionGateV2Config(min_surface_voxels=-1.0)
+        with self.assertRaises(ValueError):
+            CompletionGateV2Config(failure_window_steps=-1)
+        with self.assertRaises(ValueError):
+            CompletionGateV2Config(strict_coverage_gate="yes")
 
     def test_config_as_dict_is_json_safe(self):
         payload = CompletionGateV2Config().as_dict()
@@ -255,8 +295,16 @@ class TestCoverageEvidence(unittest.TestCase):
         self.assertEqual(evidence.status, EVIDENCE_FAIL)
         self.assertIn("undone_surface_above_max:0.600", evidence.reasons)
 
-    def test_fail_directional(self):
+    def test_directional_coverage_is_diagnostic_by_default(self):
+        # A one-sided scan cannot reach the far viewing directions (see the
+        # config docstring), so the threshold reports instead of vetoing.
         evidence = _coverage(directional_coverage=0.2)
+        self.assertEqual(evidence.status, EVIDENCE_PASS)
+        self.assertIn("non_veto:directional_coverage_below_min:0.200",
+                      evidence.reasons)
+
+    def test_directional_coverage_vetoes_under_strict_gate(self):
+        evidence = _coverage_strict(directional_coverage=0.2)
         self.assertEqual(evidence.status, EVIDENCE_FAIL)
         self.assertIn("directional_coverage_below_min:0.200", evidence.reasons)
 
@@ -279,9 +327,15 @@ class TestCoverageEvidence(unittest.TestCase):
         self.assertEqual(evidence.status, EVIDENCE_UNKNOWN)
         self.assertIn("missing_metric:band_coverage", evidence.reasons)
 
-    def test_single_band_below_min_fails_even_if_aggregate_passes(self):
-        # The live3/live4 lesson: one uncovered axial band must veto completion.
+    def test_single_band_below_min_is_diagnostic_by_default(self):
+        # The live3/live4 lesson: one uncovered axial band is worth reporting.
+        # Whether it also vetoes is a policy switch, not a measurement.
         evidence = _coverage(band_coverage={"axis0_0": 0.90, "axis0_1": 0.40})
+        self.assertEqual(evidence.status, EVIDENCE_PASS)
+        self.assertIn("non_veto:band_below_min:axis0_1:0.400", evidence.reasons)
+
+    def test_single_band_below_min_vetoes_under_strict_gate(self):
+        evidence = _coverage_strict(band_coverage={"axis0_0": 0.90, "axis0_1": 0.40})
         self.assertEqual(evidence.status, EVIDENCE_FAIL)
         self.assertIn("band_below_min:axis0_1:0.400", evidence.reasons)
 
@@ -395,8 +449,13 @@ class TestStructuralEvidence(unittest.TestCase):
     def test_pass(self):
         self.assertEqual(_structural().status, EVIDENCE_PASS)
 
-    def test_fail_region_coverage(self):
+    def test_region_coverage_is_diagnostic_by_default(self):
         evidence = _structural(region_coverage_fraction=0.2)
+        self.assertEqual(evidence.status, EVIDENCE_PASS)
+        self.assertIn("non_veto:region_coverage_low:0.200", evidence.reasons)
+
+    def test_region_coverage_vetoes_under_strict_gate(self):
+        evidence = _structural_strict(region_coverage_fraction=0.2)
         self.assertEqual(evidence.status, EVIDENCE_FAIL)
         self.assertIn("region_coverage_low:0.200", evidence.reasons)
 
@@ -435,10 +494,13 @@ class TestGatePrecedence(unittest.TestCase):
         self.assertFalse(verdict.allowed)
         self.assertEqual(verdict.stable_count, 1)
 
-    def test_single_band_failure_prevents_completion(self):
-        # Aggregate coverage passes, but one band stays uncovered: never COMPLETE.
-        gate = CompletionGateV2()
-        bad = _coverage(band_coverage={"axis0_0": 0.90, "axis0_1": 0.40})
+    def test_single_band_failure_prevents_completion_under_strict_gate(self):
+        # Aggregate coverage passes, but one band stays uncovered: under the
+        # strict gate that is a hard fail, never COMPLETE.  A high-value region
+        # is still pending, so this is INCOMPLETE rather than STOP_SATURATED.
+        gate = CompletionGateV2(_strict_config())
+        bad = _coverage_strict(band_coverage={"axis0_0": 0.90, "axis0_1": 0.40},
+                               high_value_unobserved_count=6.0)
         for _ in range(3):
             verdict = _evaluate(gate, coverage=bad)
             self.assertNotEqual(verdict.status, VERDICT_COMPLETE)
@@ -499,7 +561,9 @@ class TestGatePrecedence(unittest.TestCase):
 
     def test_failed_class_with_feasible_candidates_is_incomplete(self):
         gate = CompletionGateV2()
-        verdict = _evaluate(gate, coverage=_coverage(undone_surface_fraction=0.9))
+        verdict = _evaluate(
+            gate,
+            coverage=_coverage_with_pending_work(undone_surface_fraction=0.9))
         self.assertEqual(verdict.status, VERDICT_INCOMPLETE)
         self.assertIn("evidence_failed:coverage", verdict.reasons)
         self.assertFalse(verdict.allowed)
@@ -524,7 +588,8 @@ class TestGatePrecedence(unittest.TestCase):
     def test_unresolved_structural_hypothesis_is_incomplete_when_feasible(self):
         gate = CompletionGateV2()
         structural = _structural(hypotheses=(("underside_panel", 0.9, False),))
-        verdict = _evaluate(gate, structural=structural)
+        verdict = _evaluate(gate, coverage=_coverage_with_pending_work(),
+                            structural=structural)
         self.assertEqual(verdict.status, VERDICT_INCOMPLETE)
         self.assertIn("evidence_failed:structural", verdict.reasons)
 
@@ -540,7 +605,8 @@ class TestGatePrecedence(unittest.TestCase):
     def test_producer_cannot_forge_pass(self):
         forged = CoverageEvidence(
             status=EVIDENCE_PASS,
-            **{**_coverage_metrics(), "surface_voxel_count": 10.0},
+            **{**_coverage_metrics(), "surface_voxel_count": 10.0,
+               "high_value_unobserved_count": 6.0},
         )
         gate = CompletionGateV2()
         verdict = _evaluate(gate, coverage=forged)
@@ -561,7 +627,8 @@ class TestStableConfirmation(unittest.TestCase):
         gate = CompletionGateV2()
         _evaluate(gate)
         self.assertEqual(gate.stable_count, 1)
-        verdict = _evaluate(gate, quality=_quality(boundary_fraction=0.9))
+        verdict = _evaluate(gate, quality=_quality(boundary_fraction=0.9),
+                            coverage=_coverage_with_pending_work())
         self.assertEqual(verdict.status, VERDICT_INCOMPLETE)
         self.assertEqual(gate.stable_count, 0)
 
@@ -608,8 +675,12 @@ class TestDecisionStepAndBoundaries(unittest.TestCase):
     def test_band_boundary(self):
         self.assertEqual(
             _coverage(band_coverage={"axis0_0": 0.45}).status, EVIDENCE_PASS)
+        # 0.4499 is reported but does not veto unless the strict gate is on.
         self.assertEqual(
-            _coverage(band_coverage={"axis0_0": 0.4499}).status, EVIDENCE_FAIL)
+            _coverage(band_coverage={"axis0_0": 0.4499}).status, EVIDENCE_PASS)
+        self.assertEqual(
+            _coverage_strict(band_coverage={"axis0_0": 0.4499}).status,
+            EVIDENCE_FAIL)
 
     def test_quality_boundaries(self):
         self.assertEqual(_quality(well_observed_patch_fraction=0.55).status, EVIDENCE_PASS)
@@ -636,11 +707,19 @@ class TestVerdictSerialization(unittest.TestCase):
         verdict = CompletionVerdictV2(
             status=VERDICT_UNCERTAIN, allowed=True, evidence=())
         self.assertFalse(verdict.allowed)
+        # STOP_SATURATED is a legal stop (the run may end) but never completion.
+        saturated = CompletionVerdictV2(
+            status=VERDICT_SATURATED, allowed=True, evidence=())
+        self.assertTrue(saturated.allowed)
+        self.assertNotEqual(saturated.status, VERDICT_COMPLETE)
+        self.assertFalse(CompletionVerdictV2(
+            status=VERDICT_SATURATED, allowed=False, evidence=()).allowed)
 
     def test_as_dict_is_json_safe(self):
         gate = CompletionGateV2()
-        verdict = _evaluate(gate, structural=_structural(
-            hypotheses=(("underside_panel", 0.9, False),)))
+        verdict = _evaluate(gate, coverage=_coverage_with_pending_work(),
+                            structural=_structural(
+                                hypotheses=(("underside_panel", 0.9, False),)))
         payload = verdict.as_dict()
         text = json.dumps(payload, allow_nan=False)
         self.assertIn("m5.completion.v2", text)
@@ -755,6 +834,7 @@ class TestSnapshotAdapter(unittest.TestCase):
         snapshot["metadata"]["structural_hypotheses"] = [
             {"hypothesis_id": "underside_panel", "confidence": 0.9, "supported": False},
         ]
+        snapshot["metadata"]["high_value_unobserved_count"] = 6.0
         verdict = evaluate_from_snapshot(snapshot)
         self.assertEqual(verdict.status, VERDICT_INCOMPLETE)
         self.assertIn("evidence_failed:structural", verdict.reasons)

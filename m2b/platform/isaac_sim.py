@@ -1148,11 +1148,17 @@ class IsaacScanSimulator:
             axis = np.asarray(target.rotation, dtype=np.float64)[:, 2]
             distance = float(action.standoff_m if action.standoff_m is not None else 0.55)
             target_world = np.asarray(target.translation, dtype=np.float64) + distance * axis
+        # Judge the camera against the base pose the action will actually drive
+        # to: ``camera_inside_base`` must describe the planned configuration, not
+        # the current one (which rejected every legal plan from a parked base).
+        base_pose = action.preferred_base_pose_world
+        if base_pose is None:
+            base_pose = None if self.robot is None else self.robot.world_from_base()
         result = self._safety.validate_camera(
             target,
             obstacle_points=points,
             target_world=target_world,
-            base_pose=None if self.robot is None else self.robot.world_from_base(),
+            base_pose=base_pose,
             occupancy=None if self.target_env is None else self.target_env.occupancy_map(),
         )
         self._log(f"safety action={action.action_id} ok={result.ok} reason={result.reason}")

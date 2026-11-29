@@ -32,6 +32,7 @@ termination code from ``terminated_reason`` / ``code`` / ``stop_reason`` /
 
     STOP_BUDGET              -> EpisodeStatus.STOP_BUDGET
     STOP_LOW_GAIN            -> EpisodeStatus.STOP_NO_PROGRESS
+    STOP_SATURATED           -> EpisodeStatus.STOP_NO_PROGRESS  (stop, never completion)
     STOP_NO_FEASIBLE_VIEW    -> EpisodeStatus.STOP_NO_PROGRESS
     STOP_EXECUTION_FAILURE   -> EpisodeStatus.STOP_SENSOR_FAILURE
     STOP_POLICY              -> EpisodeStatus.STOP_COMPLETE
@@ -68,6 +69,7 @@ from .contracts import AgentStateSnapshot, DecisionAction, EpisodeStatus
 _TERMINATION_STATUS: dict[str, EpisodeStatus] = {
     "STOP_BUDGET": EpisodeStatus.STOP_BUDGET,
     "STOP_LOW_GAIN": EpisodeStatus.STOP_NO_PROGRESS,
+    "STOP_SATURATED": EpisodeStatus.STOP_NO_PROGRESS,
     "STOP_NO_FEASIBLE_VIEW": EpisodeStatus.STOP_NO_PROGRESS,
     "STOP_EXECUTION_FAILURE": EpisodeStatus.STOP_SENSOR_FAILURE,
     "STOP_POLICY": EpisodeStatus.STOP_COMPLETE,

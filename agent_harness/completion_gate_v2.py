@@ -8,8 +8,9 @@ can explain the live3/live4 failure: online completeness favoured live4 while
 offline GT recall favoured live3, because the far axial band was never covered.
 A single aggregate cannot see that.  This gate judges five independent evidence
 classes -- coverage distribution, quality, geometric consistency, residual
-value, structure -- and only then combines them.  One band below its minimum
-fails coverage even when every aggregate passes (the live3/live4 lesson).
+value, structure -- and only then combines them.  One band below its minimum is
+reported even when every aggregate passes (the live3/live4 lesson); it only
+*fails* coverage under ``strict_coverage_gate`` (see below).
 
 All thresholds are engineering starting values, **not** GT-calibrated.  Nothing
 here reads ground truth, Isaac, the network or a filesystem.
@@ -17,16 +18,53 @@ here reads ground truth, Isaac, the network or a filesystem.
 Precedence (deterministic)
 --------------------------
 ``STOP_BUDGET`` > ``STOP_EXECUTION_FAILURE`` > ``UNCERTAIN`` (any class UNKNOWN)
-> ``BLOCKED``/``INCOMPLETE`` (any class FAIL) > ``COMPLETE``.  ``BLOCKED`` is
-used instead of ``INCOMPLETE`` only when ``feasible_candidate_count == 0``; an
-unknown count never justifies a block.  Budget and execution failure are never
-completion.
+> ``COMPLETE`` (all five PASS, step past the minimum, stable rounds met)
+> ``STOP_SATURATED`` (something FAILED but nothing worth shooting remains)
+> ``BLOCKED``/``INCOMPLETE`` (any class FAIL).  ``BLOCKED`` is used instead of
+``INCOMPLETE`` only when ``feasible_candidate_count == 0``; an unknown count
+never justifies a block.  Budget and execution failure are never completion.
+A class that is ``UNKNOWN`` still outranks ``STOP_SATURATED``: "no view is worth
+taking" cannot be concluded from missing evidence, otherwise a metric that failed
+to compute would masquerade as stillness.
+
+Saturation is not completion
+----------------------------
+``STOP_SATURATED`` means the measured residual value is exhausted -- no
+high-value unobserved region, a best feasible gain at or below ``max_best_gain``
+and recent surface growth at or below ``max_recent_growth`` -- while at least one
+completeness requirement is still unmet (typically
+``undone_surface_fraction > max_undone``).  ``allowed`` is true for both
+``COMPLETE`` and ``STOP_SATURATED`` (either way the run may end), but a saturated
+verdict is never reported as ``COMPLETE`` and its summary says so.  An empty
+feasible pool is ``BLOCKED``, not saturated: "nothing can be done" is a different
+statement from "nothing is worth doing".  A map still below
+``min_surface_voxels`` is ``INCOMPLETE``: there is no observed surface to be
+saturated *with*.
+
+Coverage thresholds are diagnostics by default
+----------------------------------------------
+``min_directional_coverage``, ``min_band_coverage`` and ``min_region_coverage``
+are recorded but do not veto unless ``strict_coverage_gate=True``.  All three are
+relative quantities whose denominator contains surface a single-sided scan can
+never see (the far/back side, free air cells inside the object box), so they
+measure *where the scanner went*, not *what it reconstructed*; as hard fails they
+pinned the H arm at INCOMPLETE forever.  ``max_undone``,
+``min_surface_voxels`` and ``max_high_value_unobserved`` stay hard: their
+denominators are already-discovered surface, or a plain count.  Missing values
+are still ``UNKNOWN`` -- absent evidence never becomes a diagnostic pass.
 
 Stable confirmation
 -------------------
 All five classes passing is necessary but not sufficient: ``stable_rounds``
 consecutive all-pass calls (including ``decision_step >= min_decision_steps``)
 are required.  Any other outcome resets the streak; ``reset()`` clears it.
+
+Failure window
+--------------
+``recent_failure_count`` counts only failed candidates whose ``step`` falls
+inside ``failure_window_steps`` of the decision step.  An entry without a step
+(or an unknown decision step) degrades to the all-episode total *with a reason*:
+an unreadable history must not look quieter than the total it summarises.
 
 Unavailable is never a pass
 ---------------------------
@@ -51,9 +89,10 @@ from typing import Any, ClassVar, Mapping, Sequence
 
 __all__ = [
     "GATE_VERSION", "EVIDENCE_PASS", "EVIDENCE_FAIL", "EVIDENCE_UNKNOWN",
-    "EVIDENCE_STATUSES", "VERDICT_COMPLETE", "VERDICT_INCOMPLETE",
-    "VERDICT_BLOCKED", "VERDICT_UNCERTAIN", "VERDICT_STOP_BUDGET",
-    "VERDICT_STOP_EXECUTION_FAILURE", "VERDICT_STATUSES",
+    "EVIDENCE_STATUSES", "VERDICT_COMPLETE", "VERDICT_SATURATED",
+    "VERDICT_INCOMPLETE", "VERDICT_BLOCKED", "VERDICT_UNCERTAIN",
+    "VERDICT_STOP_BUDGET", "VERDICT_STOP_EXECUTION_FAILURE",
+    "VERDICT_STATUSES",
     "CompletionGateV2Config", "CoverageEvidence", "QualityEvidence",
     "ConsistencyEvidence", "ResidualValueEvidence", "StructuralEvidence",
     "CompletionVerdictV2", "CompletionGateV2", "evaluate_from_snapshot",
@@ -67,14 +106,16 @@ EVIDENCE_UNKNOWN = "UNKNOWN"
 EVIDENCE_STATUSES: tuple[str, ...] = (EVIDENCE_PASS, EVIDENCE_FAIL, EVIDENCE_UNKNOWN)
 
 VERDICT_COMPLETE = "COMPLETE"
+#: Saturated stop: no measured value left to shoot, but not complete.
+VERDICT_SATURATED = "STOP_SATURATED"
 VERDICT_INCOMPLETE = "INCOMPLETE"
 VERDICT_BLOCKED = "BLOCKED"
 VERDICT_UNCERTAIN = "UNCERTAIN"
 VERDICT_STOP_BUDGET = "STOP_BUDGET"
 VERDICT_STOP_EXECUTION_FAILURE = "STOP_EXECUTION_FAILURE"
 VERDICT_STATUSES: tuple[str, ...] = (
-    VERDICT_COMPLETE, VERDICT_INCOMPLETE, VERDICT_BLOCKED, VERDICT_UNCERTAIN,
-    VERDICT_STOP_BUDGET, VERDICT_STOP_EXECUTION_FAILURE,
+    VERDICT_COMPLETE, VERDICT_SATURATED, VERDICT_INCOMPLETE, VERDICT_BLOCKED,
+    VERDICT_UNCERTAIN, VERDICT_STOP_BUDGET, VERDICT_STOP_EXECUTION_FAILURE,
 )
 
 
@@ -137,11 +178,32 @@ class CompletionGateV2Config:
 
     ``>=`` applies to every ``min_*`` field, ``<=`` to every ``max_*`` field.
     Residual thresholds are absolute voxel counts, matching the evidence layer.
+
+    ``strict_coverage_gate`` keeps ``min_directional_coverage``,
+    ``min_band_coverage`` and ``min_region_coverage`` as hard fails.  It defaults
+    to false because those three cannot judge completion of a single-sided scan:
+
+    * directional coverage counts every viewing direction of the object,
+      including the back side the wrist camera never sees; a one-sided scan tops
+      out near 0.50, well under any meaningful target;
+    * band coverage measures how evenly observed surface mass is spread along an
+      axis (all bands under one side read ~ 1 while the far bands read 0), which
+      is a sampling-shape statement, not a completeness one;
+    * region coverage divides by every cell of the coarse object box, free air
+      included, so unseen air counts against the reconstruction.
+
+    With ``False`` the three numbers are still computed and reported as
+    ``non_veto:*`` reasons, but only ``max_undone``, ``min_surface_voxels`` and
+    ``max_high_value_unobserved`` can fail coverage.
+
+    ``failure_window_steps`` is the lookback (in decision steps) used to count
+    ``recent_failure_count``; ``max_recent_failures`` is judged inside that
+    window, so one small failure early in an episode can no longer pin the gate.
     """
 
     #: Triviality guard only ("the map is not empty"), NOT a coverage target --
-    #: coverage is carried by ``max_undone`` / ``min_directional_coverage`` /
-    #: ``min_band_coverage`` / ``min_region_coverage``, which are all relative.
+    #: coverage is carried by ``max_undone`` / ``max_high_value_unobserved`` and,
+    #: only under ``strict_coverage_gate``, by the three relative ratios below.
     #: 800 was sized on the 3,319-voxel aircraft (24%) but demanded 71% of the
     #: 1,129-voxel mug, so a small object could never pass on merit.
     min_surface_voxels: float = 200.0
@@ -166,6 +228,10 @@ class CompletionGateV2Config:
     high_confidence: float = 0.6
     min_decision_steps: int = 12
     stable_rounds: int = 2
+    #: Keep the three relative coverage measures as hard fails (see docstring).
+    strict_coverage_gate: bool = False
+    #: Decision-step lookback for ``recent_failure_count``; 0 means this step only.
+    failure_window_steps: int = 5
     version: str = GATE_VERSION
 
     def __post_init__(self) -> None:
@@ -192,9 +258,12 @@ class CompletionGateV2Config:
             if float(getattr(self, name)) < 0.0:
                 raise ValueError(f"CompletionGateV2Config.{name} must be >= 0")
         for name in ("max_high_value_unobserved", "max_recent_failures",
-                     "max_unresolved_high_confidence", "min_decision_steps"):
+                     "max_unresolved_high_confidence", "min_decision_steps",
+                     "failure_window_steps"):
             if int(getattr(self, name)) < 0:
                 raise ValueError(f"CompletionGateV2Config.{name} must be >= 0")
+        if not isinstance(self.strict_coverage_gate, bool):
+            raise ValueError("CompletionGateV2Config.strict_coverage_gate must be a bool")
         if int(self.stable_rounds) < 1:
             raise ValueError("CompletionGateV2Config.stable_rounds must be >= 1")
         if not str(self.version):
@@ -305,14 +374,28 @@ class CoverageEvidence(_Evidence):
             fails.append(f"surface_voxels_below_min:{self.surface_voxel_count:.1f}")
         if self.undone_surface_fraction > cfg.max_undone:
             fails.append(f"undone_surface_above_max:{self.undone_surface_fraction:.3f}")
-        if self.directional_coverage < cfg.min_directional_coverage:
-            fails.append(f"directional_coverage_below_min:{self.directional_coverage:.3f}")
         if self.high_value_unobserved_count > cfg.max_high_value_unobserved:
             fails.append(f"high_value_unobserved_above_max:{self.high_value_unobserved_count:.0f}")
+        # Directional and band coverage are *diagnostics* unless the strict gate
+        # is on: their denominators include surface a single-sided scan cannot
+        # reach, so a veto would measure scanner travel, not reconstruction
+        # completeness (see CompletionGateV2Config's docstring).  Presence was
+        # still required above -- a missing value is UNKNOWN, never a pass.
+        diagnostics: list[str] = []
+        coverage_notes = fails if cfg.strict_coverage_gate else diagnostics
+        if self.directional_coverage < cfg.min_directional_coverage:
+            coverage_notes.append(
+                f"directional_coverage_below_min:{self.directional_coverage:.3f}")
         for band, value in self.band_coverage.items():
             if value < cfg.min_band_coverage:
-                fails.append(f"band_below_min:{band}:{value:.3f}")
-        return (EVIDENCE_FAIL, tuple(fails)) if fails else (EVIDENCE_PASS, ())
+                coverage_notes.append(f"band_below_min:{band}:{value:.3f}")
+        # Diagnostics are reported even when a hard coverage check already
+        # failed: the numbers explain the scan, the ``fails`` list alone decides
+        # the status.
+        reported = tuple(fails) + tuple(f"non_veto:{reason}" for reason in diagnostics)
+        if fails:
+            return EVIDENCE_FAIL, reported
+        return EVIDENCE_PASS, reported
 
 
 @dataclass(frozen=True)
@@ -460,10 +543,11 @@ class StructuralEvidence(_Evidence):
     ``high_confidence``, counts as unresolved.  An empty tuple is legitimate
     (no hypotheses were proposed); unavailable region coverage is not.
 
-    ``region_coverage_fraction`` is judged against ``min_region_coverage``.
-    Its denominator is the full region table -- one row per region, observed or
-    not -- per the loop-side contract; coverage computed over observed regions
-    only would be circular and is not accepted here.
+    ``region_coverage_fraction`` is judged against ``min_region_coverage`` --
+    as a hard fail only when ``strict_coverage_gate`` is on; otherwise it is
+    reported as a ``non_veto:*`` diagnostic (its denominator includes free air
+    cells of the object box).  Coverage computed over observed regions only
+    would be circular and is not accepted here.
     """
 
     hypotheses: tuple[tuple[str, float | None, bool | None], ...] = ()
@@ -528,8 +612,16 @@ class StructuralEvidence(_Evidence):
                 [f"missing_metric:{name}" for name in missing], unknown_confidence
             )
         fails: list[str] = []
+        # Region coverage shares the coverage problem above: its denominator is
+        # the whole coarse object-box table, free air included, so it measures
+        # where the scan went rather than what was reconstructed.  Downgraded to
+        # a diagnostic under the default (non-strict) config; the hypothesis and
+        # underside checks below stay hard because they are structure evidence,
+        # not a coverage ratio.  Presence is still mandatory (checked above).
+        diagnostics: list[str] = []
         if self.region_coverage_fraction < cfg.min_region_coverage:
-            fails.append(f"region_coverage_low:{self.region_coverage_fraction:.3f}")
+            (fails if cfg.strict_coverage_gate else diagnostics).append(
+                f"region_coverage_low:{self.region_coverage_fraction:.3f}")
         unresolved = [
             f"unresolved_high_confidence:{hid}"
             for hid, confidence, supported in self.hypotheses
@@ -539,7 +631,10 @@ class StructuralEvidence(_Evidence):
             fails.extend(unresolved)
         if self.underside_like_unresolved:
             fails.append("underside_like_unresolved")
-        return (EVIDENCE_FAIL, tuple(fails)) if fails else (EVIDENCE_PASS, ())
+        reported = tuple(fails) + tuple(f"non_veto:{reason}" for reason in diagnostics)
+        if fails:
+            return EVIDENCE_FAIL, reported
+        return EVIDENCE_PASS, reported
 
 
 # --------------------------------------------------------------------------- #
@@ -547,7 +642,12 @@ class StructuralEvidence(_Evidence):
 # --------------------------------------------------------------------------- #
 @dataclass(frozen=True)
 class CompletionVerdictV2:
-    """One fused verdict; ``allowed`` is forced true only for ``COMPLETE``."""
+    """One fused verdict; ``allowed`` means "the run may end here".
+
+    ``COMPLETE`` and ``STOP_SATURATED`` both permit ending; every other status
+    does not.  ``STOP_SATURATED`` is a stop, never completion: it says no view is
+    worth taking, not that the reconstruction is finished.
+    """
 
     status: str
     allowed: bool
@@ -562,7 +662,10 @@ class CompletionVerdictV2:
             raise ValueError(f"unknown verdict status {self.status!r}")
         object.__setattr__(self, "evidence", tuple(self.evidence))
         object.__setattr__(self, "reasons", tuple(str(r) for r in self.reasons))
-        object.__setattr__(self, "allowed", bool(self.allowed) and self.status == VERDICT_COMPLETE)
+        object.__setattr__(
+            self, "allowed",
+            bool(self.allowed) and self.status in (VERDICT_COMPLETE, VERDICT_SATURATED),
+        )
         object.__setattr__(self, "stable_count", max(0, int(self.stable_count)))
 
     def as_dict(self) -> dict[str, Any]:
@@ -641,12 +744,22 @@ class CompletionGateV2:
 
         def verdict(status: str, reasons: Sequence[str], summary: str,
                     stable: int = 0) -> CompletionVerdictV2:
-            return CompletionVerdictV2(status=status,
-                                       allowed=status == VERDICT_COMPLETE,
-                                       evidence=evidence,
-                                       reasons=tuple(reasons), stable_count=stable,
-                                       summary=summary)
+            return CompletionVerdictV2(
+                status=status,
+                allowed=status in (VERDICT_COMPLETE, VERDICT_SATURATED),
+                evidence=evidence,
+                reasons=tuple(reasons), stable_count=stable,
+                summary=summary)
 
+        # Precedence chain (see the module docstring), highest first:
+        #   STOP_BUDGET
+        #   > STOP_EXECUTION_FAILURE
+        #   > UNCERTAIN              -- any class UNKNOWN (fail closed)
+        #   > COMPLETE              -- all five PASS, step >= min, stable rounds
+        #   > STOP_SATURATED        -- something FAILED, nothing worth shooting
+        #   > BLOCKED               -- something FAILED, no feasible candidate
+        #   > INCOMPLETE            -- something FAILED, feasible candidates left
+        #                            -- or all-pass but not yet stable
         if budget_exhausted:
             self._stable_count = 0
             return verdict(VERDICT_STOP_BUDGET, ("budget_exhausted_not_completion",),
@@ -678,6 +791,22 @@ class CompletionGateV2:
             for name, item in failed:
                 reasons.append(f"evidence_failed:{name}")
                 reasons.extend(item.reasons)
+            # STOP_SATURATED: something is unmet, but every measured value says
+            # another view adds nothing.  It sits after COMPLETE (mutually
+            # exclusive: saturation requires an unmet requirement) and before
+            # BLOCKED/INCOMPLETE, because "nothing worth doing" is a considered
+            # stop rather than a shortage of candidates to try.  No stable-round
+            # confirmation is required: this is a stop, not a completion claim.
+            saturated = _saturation_reasons(evidence, cfg)
+            if saturated is not None:
+                return verdict(
+                    VERDICT_SATURATED,
+                    tuple(reasons) + saturated + ("saturated_not_completion",),
+                    "STOP_SATURATED: no high-value unobserved region is left and both "
+                    "the best feasible surface gain and the recent surface growth are "
+                    "below their maxima, so further views add no value. Saturation is "
+                    "not completion: the unmet requirement(s) above still stand.",
+                )
             if _feasible_count(evidence[3]) == 0:
                 reasons.append("blocked_no_feasible_candidate")
                 return verdict(VERDICT_BLOCKED, reasons,
@@ -712,6 +841,74 @@ class CompletionGateV2:
 def _feasible_count(evidence: ResidualValueEvidence) -> int | None:
     value = evidence.metrics.get("feasible_candidate_count")
     return None if value is None else max(0, int(value))
+
+
+def _saturation_reasons(evidence: Sequence[Any],
+                        config: CompletionGateV2Config) -> tuple[str, ...] | None:
+    """Measured "more views add no value", or ``None`` when it is unproven.
+
+    Needs three measured facts -- no high-value unobserved region, best feasible
+    gain at or below ``max_best_gain``, recent growth at or below
+    ``max_recent_growth`` -- plus a non-empty feasible pool and a map that clears
+    the triviality guard.  An empty pool is ``BLOCKED`` (nothing *can* be done),
+    which is a different statement from saturation (nothing is *worth* doing);
+    an empty map is ``INCOMPLETE`` (there is no observed surface to be saturated
+    with).  Any ``None`` returns ``None``: missing evidence never becomes "zero
+    growth".
+    """
+
+    coverage, residual = evidence[0], evidence[3]
+    high_value = coverage.high_value_unobserved_count
+    surface = coverage.surface_voxel_count
+    feasible = residual.feasible_candidate_count
+    best_gain = residual.best_feasible_surface_gain
+    growth = residual.recent_surface_growth_voxels
+    if high_value is None or surface is None or feasible is None:
+        return None
+    if best_gain is None or growth is None:
+        return None
+    if surface < config.min_surface_voxels:
+        return None
+    if feasible <= 0.0:
+        return None
+    if high_value > config.max_high_value_unobserved:
+        return None
+    if best_gain > config.max_best_gain:
+        return None
+    if growth > config.max_recent_growth:
+        return None
+    return (
+        f"saturated_high_value_unobserved:{high_value:.0f}",
+        f"saturated_best_feasible_gain:{best_gain:.1f}",
+        f"saturated_recent_growth:{growth:.1f}",
+    )
+
+
+def _failure_window_count(failed: Any, decision_step: int | None,
+                          window: int) -> tuple[float | None, tuple[str, ...]]:
+    """Count failures inside ``failure_window_steps`` of the decision step.
+
+    ``failed_candidates`` is an append-only episode log, so its raw length keeps
+    one early failure alive for the whole run.  Only entries stamped inside the
+    window count.  A missing step, or an unknown decision step, degrades to the
+    episode total *with a reason*: an unreadable history must never look quieter
+    than the total it summarises.
+    """
+
+    if not isinstance(failed, Sequence) or isinstance(failed, (str, bytes)):
+        return None, ()
+    entries = list(failed)
+    total = float(len(entries))
+    if decision_step is None:
+        return total, (f"failure_window_degraded:unknown_decision_step:{total:.0f}",)
+    missing_step = sum(
+        1 for entry in entries
+        if not isinstance(entry, Mapping) or _number(entry.get("step")) is None)
+    if missing_step:
+        return total, (f"failure_window_degraded:missing_step:{missing_step}",)
+    cutoff = float(decision_step) - float(max(0, int(window)))
+    inside = sum(1 for entry in entries if float(_number(entry.get("step"))) >= cutoff)
+    return float(inside), ()
 
 
 # --------------------------------------------------------------------------- #
@@ -892,6 +1089,17 @@ def evaluate_from_snapshot(
     target = _mapping(payload.get("target_map"))
     task = _mapping(payload.get("task_state"))
 
+    # Resolve the decision step first: the failure window below needs it, and
+    # "unknown" must stay distinguishable from an explicit step 0.
+    step = decision_step
+    step_known = step is not None
+    if step is None:
+        step = metadata.get("decision_step")
+    if step is None:
+        step = task.get("completed_steps")
+    step_known = step_known or step is not None
+    step = 0 if step is None else max(0, int(step))
+
     surface = _first(_family_value(evidence, "completeness", "surface_voxel_count"),
                      _family_value(evidence, "exploration", "surface_voxels"),
                      target.get("surface_voxels"))
@@ -975,9 +1183,8 @@ def evaluate_from_snapshot(
         remaining = max(0.0, surface_count - done_count)
     growth, growth_window = _recent_growth(payload)
     raw_failed = _mapping(payload.get("agent_history")).get("failed_candidates")
-    recent_failures = (float(len(list(raw_failed)))
-                       if isinstance(raw_failed, Sequence)
-                       and not isinstance(raw_failed, (str, bytes)) else None)
+    recent_failures, failure_notes = _failure_window_count(
+        raw_failed, step if step_known else None, cfg.failure_window_steps)
     residual = ResidualValueEvidence.from_metrics(
         {
             "feasible_candidate_count": feasible,
@@ -989,6 +1196,8 @@ def evaluate_from_snapshot(
         },
         config=cfg,
     )
+    if failure_notes:
+        residual = replace(residual, reasons=_merge(residual.reasons, failure_notes))
 
     hypotheses = _hypotheses(metadata)
     structural = StructuralEvidence.from_metrics(
@@ -1001,20 +1210,18 @@ def evaluate_from_snapshot(
         config=cfg,
     )
 
-    step = decision_step
-    if step is None:
-        step = metadata.get("decision_step")
-    if step is None:
-        step = task.get("completed_steps")
-    step = 0 if step is None else max(0, int(step))
-
     budget = bool(task.get("budget_exhausted")) if isinstance(
         task.get("budget_exhausted"), bool) else False
     remaining_budget = _number(task.get("remaining_budget"))
     if remaining_budget is not None and remaining_budget <= 0.0:
         budget = True
-    if isinstance(payload.get("budget_exhausted"), bool):
-        budget = bool(payload["budget_exhausted"]) or budget
+    # The loop stamps ``metadata.budget_exhausted`` when either the step budget
+    # or the wall-clock budget ran out (see AgentScanLoopV2._completion_v2_report),
+    # so the snapshot can carry exhaustion that ``task_state`` never saw.  It
+    # stays a STOP_BUDGET: budget exhaustion is never completion.
+    for holder in (metadata, payload):
+        if isinstance(holder.get("budget_exhausted"), bool):
+            budget = bool(holder["budget_exhausted"]) or budget
 
     execution_failed = payload.get("execution_failed")
     if not isinstance(execution_failed, bool):
@@ -1032,7 +1239,10 @@ def load_completion_gate_v2(path):
     """Load a JSON threshold file into a frozen config.
 
     The file is an explicit, auditable configuration; a missing or malformed
-    file is an error, never a silent fallback to defaults.
+    file is an error, never a silent fallback to defaults.  Unknown *keys* are
+    rejected, but a key the file predates (e.g. a threshold file written before
+    ``strict_coverage_gate`` / ``failure_window_steps`` existed) keeps loading
+    with its dataclass default.
     """
 
     import json

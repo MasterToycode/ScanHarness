@@ -432,6 +432,9 @@ def main() -> int:
         provider_kwargs: dict[str, object] = {"max_candidates": int(args.candidate_limit)}
         if args.pool_share is not None:
             provider_kwargs["pool_share"] = float(args.pool_share)
+            # Legacy pool defaults off; an explicit share is an explicit
+            # request for that arm (reproduces the pre-fix CLI).
+            provider_kwargs["use_legacy_view_pool"] = True
         provider = GlobalCandidateProvider(CandidateGenerationConfig(**provider_kwargs))
         manager = GlobalViewpointManager(provider, limit=int(args.candidate_limit))
 

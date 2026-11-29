@@ -56,7 +56,10 @@ class ViewSafetyOccupancyTest(unittest.TestCase):
     def _validator(self, **overrides) -> ViewSafetyValidator:
         return ViewSafetyValidator(ViewSafetyConfig(enabled=True, **overrides))
 
-    def test_camera_inside_a_known_shell_is_rejected_at_every_scale(self) -> None:
+    def test_camera_inside_a_known_shell_is_flagged_not_vetoed(self) -> None:
+        # 2026-11-29: the shell interior is UNKNOWN, never SURFACE, so only the
+        # enclosure hint sees it.  That hint is recorded, never a rejection: a
+        # camera in a cluttered cell can still produce a usable frame.
         for extent in self.SCALES:
             with self.subTest(extent=extent):
                 grid = _hollow_box(extent)
@@ -65,14 +68,13 @@ class ViewSafetyOccupancyTest(unittest.TestCase):
                     obstacle_points=_surface_points(grid),
                     occupancy=grid,
                 )
-                self.assertFalse(result.ok)
                 # The clearance to the nearest observed point is *large* here,
-                # which is exactly why the clearance rule alone cannot catch it.
+                # which is why the clearance rule alone cannot see the shell.
                 self.assertGreater(result.clearance_m or 0.0, 0.12)
-                self.assertIn(
-                    result.reason,
-                    {"camera_inside_surface", "camera_enclosed_by_surface"},
-                )
+                self.assertGreaterEqual(int(result.detail["enclosure_hits"]), 1)
+                self.assertTrue(result.ok, msg=f"rejected: {result.reason}")
+                self.assertIsNone(result.reason)
+                self.assertNotEqual(result.reason, "camera_inside_surface")
 
     def test_camera_outside_the_shell_is_accepted_at_every_scale(self) -> None:
         for extent in self.SCALES:
@@ -89,7 +91,10 @@ class ViewSafetyOccupancyTest(unittest.TestCase):
                 )
                 self.assertTrue(result.ok, msg=f"rejected: {result.reason}")
 
-    def test_view_through_a_solid_is_blocked_at_every_scale(self) -> None:
+    def test_view_through_a_solid_is_not_a_collision_veto(self) -> None:
+        # 2026-11-29: looking through the target is an occlusion-prediction
+        # question (gain/quality), not a collision risk.  This used to reject
+        # every 0.55 m standoff view, so it must stay accepted.
         for extent in self.SCALES:
             with self.subTest(extent=extent):
                 grid = _hollow_box(extent)
@@ -102,8 +107,9 @@ class ViewSafetyOccupancyTest(unittest.TestCase):
                     target_world=far_wall,
                     occupancy=grid,
                 )
-                self.assertFalse(result.ok)
-                self.assertEqual(result.reason, "view_blocked_by_surface")
+                self.assertTrue(result.ok, msg=f"rejected: {result.reason}")
+                self.assertIsNone(result.reason)
+                self.assertNotIn("view_blocked", str(result.detail))
 
     def test_enclosure_does_not_fire_for_an_open_viewpoint(self) -> None:
         extent = (0.30, 0.30, 0.30)

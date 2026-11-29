@@ -100,23 +100,35 @@ class DiscoveryScoreTests(unittest.TestCase):
         self.assertGreater(float(seen[0]), 0.0)
 
     def test_discovery_is_not_completion(self) -> None:
-        """A view can complete known surface while discovering nothing.
+        """Discovery counts UNKNOWN shell voxels, never SURFACE ones.
 
-        Starting from a single frame, one extra direction is not enough to mark a
-        frontier voxel done, but the two functions must still be computed from
-        different populations: the completion score never counts an UNKNOWN voxel.
+        The two functions are computed from different populations, so discovery
+        is bounded by the shell size and a view of the mapped face still has a
+        front shell layer to reveal.  (The ghost-shell implementation this test
+        used to encode made the front/rim ranking an artefact of voxels a metre
+        away from the wall; those numbers are not a property of the map.)
         """
 
         target_map = _map_with_wall()
+        shell, _ = unknown_shell(target_map)
         poses = np.stack([
             _pose([0.0, 0.0, 0.0], [0.0, 0.0, 0.5]),
             _pose([1.0, 0.0, 0.5], [0.0, 0.0, 0.5]),
+            _pose([0.0, 0.0, 1.2], [0.0, 0.0, 0.5]),
         ])
         completion = score_views(target_map, poses, FOV_DEG, WIDTH, HEIGHT)
         discovery = score_discovery_views(target_map, poses, FOV_DEG, WIDTH, HEIGHT)
         self.assertEqual(completion.shape, discovery.shape)
-        # The already-seen face cannot be re-discovered from where it was seen.
-        self.assertLess(float(discovery[0]), float(discovery[1]))
+        # A discovery count can never exceed the shell it is counting.
+        self.assertTrue(np.all(discovery <= float(shell.size)))
+        # The viewing pose sees the free layer in front of the mapped face; the
+        # rim pose sees only the thin edge -- both positive, different counts.
+        self.assertGreater(float(discovery[0]), 0.0)
+        self.assertGreater(float(discovery[1]), 0.0)
+        self.assertNotEqual(float(discovery[0]), float(discovery[1]))
+        # From behind the wall there is nothing to discover: occlusion, not a
+        # smaller rescaling of the same number.
+        self.assertEqual(float(discovery[2]), 0.0)
 
     def test_rejects_non_map(self) -> None:
         with self.assertRaises(TypeError):

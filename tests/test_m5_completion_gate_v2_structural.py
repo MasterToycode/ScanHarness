@@ -7,7 +7,9 @@ These tests lock the gate-side contract behind the real4 repair::
 
 * ``unobserved_region_count`` is mandatory presence evidence (missing means
   ``UNKNOWN``, never a silent pass) and has no threshold knob of its own;
-* ``region_coverage_fraction`` is really judged by ``min_region_coverage``;
+* ``region_coverage_fraction`` is judged by ``min_region_coverage``: reported as
+  a ``non_veto:*`` diagnostic by default, a hard fail only under
+  ``strict_coverage_gate`` (the default cannot judge a one-sided scan);
 * an empty scene (no surface voxels) can never PASS;
 * the real4 measured combination fails under the default config *and* under
   ``configs/completion_gate_v2_saturated.json``;
@@ -102,6 +104,12 @@ def _real4_coverage_metrics():
     }
 
 
+def _strict_config():
+    """Pre-2026-11 hard-coverage mode: the three relative ratios veto again."""
+
+    return CompletionGateV2Config(strict_coverage_gate=True)
+
+
 def _evidence_set(config, *, coverage, structural):
     """Non-coverage classes as PASS; the two under test are passed in."""
 
@@ -128,14 +136,22 @@ def _verdict(config, *, coverage, structural, step=20):
 # 1. 54 regions, only 1 observed -> region coverage ~1/54 must FAIL
 # --------------------------------------------------------------------------- #
 class TestRegionCoverageOneOfFiftyFour(unittest.TestCase):
-    def test_structural_check_fails_region_coverage_low(self):
+    def test_structural_check_reports_region_coverage_low_without_veto(self):
         structural = StructuralEvidence.from_metrics(
             _structural_metrics(1.0 / 54.0))
+        self.assertEqual(structural.status, EVIDENCE_PASS)
+        self.assertIn("non_veto:region_coverage_low:0.019",
+                      structural.reasons)
+
+    def test_structural_check_fails_region_coverage_low_under_strict_gate(self):
+        structural = StructuralEvidence.from_metrics(
+            _structural_metrics(1.0 / 54.0), config=_strict_config())
         self.assertEqual(structural.status, EVIDENCE_FAIL)
         self.assertIn("region_coverage_low:0.019", structural.reasons)
 
     def test_gate_verdict_cannot_pass_with_one_of_fifty_four_regions(self):
-        cfg = CompletionGateV2Config()
+        # Strict gate: the 1/54 region table must still veto.
+        cfg = _strict_config()
         coverage = CoverageEvidence.from_metrics(
             _real4_coverage_metrics(), config=cfg)
         structural = StructuralEvidence.from_metrics(
@@ -225,7 +241,12 @@ class TestEmptySceneNeverPasses(unittest.TestCase):
         self.assertFalse(verdict.allowed)
         self.assertIn("evidence_failed:coverage", verdict.reasons)
         self.assertIn("surface_voxels_below_min:0.0", verdict.reasons)
-        self.assertIn("region_coverage_low:0.000", verdict.reasons)
+        # Structural passes, so its diagnostic lives on the evidence record
+        # (a passing class contributes no top-level failure reason).
+        structural_payload = verdict.as_dict()["evidence"][4]
+        self.assertEqual(structural_payload["status"], EVIDENCE_PASS)
+        self.assertIn("non_veto:region_coverage_low:0.000",
+                      structural_payload["reasons"])
 
     def test_gate_with_unknown_region_coverage_is_uncertain(self):
         cfg = CompletionGateV2Config()
@@ -249,8 +270,36 @@ class TestEmptySceneNeverPasses(unittest.TestCase):
 # 4. real4 measured combination: FAIL under default and saturated configs
 # --------------------------------------------------------------------------- #
 class TestReal4MeasuredCombinationFails(unittest.TestCase):
-    def test_default_config_fails_region_coverage_and_high_value(self):
+    def test_default_config_fails_on_high_value_and_reports_coverage(self):
+        # Default (non-strict): directional / band / region are diagnostics, so
+        # the failure that still vetoes is the high-value unobserved count.
         cfg = CompletionGateV2Config()
+        coverage = CoverageEvidence.from_metrics(
+            _real4_coverage_metrics(), config=cfg)
+        structural = StructuralEvidence.from_metrics(
+            _structural_metrics(REAL4_REGION_COVERAGE), config=cfg)
+        verdict = _verdict(cfg, coverage=coverage, structural=structural)
+
+        self.assertEqual(verdict.status, VERDICT_INCOMPLETE)
+        self.assertFalse(verdict.allowed)
+        self.assertIn("evidence_failed:coverage", verdict.reasons)
+        self.assertIn("high_value_unobserved_above_max:11", verdict.reasons)
+        # The measured ratios are still recorded, marked as non-vetoing.
+        self.assertIn("non_veto:directional_coverage_below_min:0.374",
+                      verdict.reasons)
+        self.assertIn("non_veto:band_below_min:x0:0.351", verdict.reasons)
+        structural_payload = verdict.as_dict()["evidence"][4]
+        self.assertEqual(structural_payload["status"], EVIDENCE_PASS)
+        self.assertIn("non_veto:region_coverage_low:0.796",
+                      structural_payload["reasons"])
+        # unobserved_region_count is present, so nothing is missing.
+        self.assertNotIn("missing_metric:unobserved_region_count",
+                         verdict.reasons)
+
+    def test_strict_gate_reproduces_the_old_hard_fails(self):
+        # strict_coverage_gate=True is the pre-2026-11 behaviour: all three
+        # relative coverage ratios fail the run as well.
+        cfg = _strict_config()
         coverage = CoverageEvidence.from_metrics(
             _real4_coverage_metrics(), config=cfg)
         structural = StructuralEvidence.from_metrics(
@@ -263,13 +312,8 @@ class TestReal4MeasuredCombinationFails(unittest.TestCase):
         self.assertIn("evidence_failed:structural", verdict.reasons)
         self.assertIn("region_coverage_low:0.796", verdict.reasons)
         self.assertIn("high_value_unobserved_above_max:11", verdict.reasons)
-        # The measured combination also breaks directional + the x0 band under
-        # the default thresholds; record them so the failure stays explainable.
         self.assertIn("directional_coverage_below_min:0.374", verdict.reasons)
         self.assertIn("band_below_min:x0:0.351", verdict.reasons)
-        # unobserved_region_count is present, so nothing is missing.
-        self.assertNotIn("missing_metric:unobserved_region_count",
-                         verdict.reasons)
 
     def test_saturated_config_fails_on_high_value_only(self):
         cfg = load_completion_gate_v2(SATURATED_CONFIG_PATH)

@@ -51,6 +51,32 @@ MODELS = {
 D_MAX_TOKENS = {"gpt6": 2000, "deepseek": 6000}
 
 WALL_BUDGET_S = 3000
+
+#: Initial base poses: (x_m, y_m, yaw_deg).  ``p0`` is the historical default
+#: both entry scripts hardcode when no spawn flag is passed (base x=1.35 m,
+#: y=0.0 m, yaw=180 deg), kept byte-identical so new runs stay comparable with
+#: every p0 run already in the registry.  p1/p2 shift the base by +-0.35 m in y
+#: and rotate the yaw by +-13 deg.
+#:
+#: These p1/p2 values are an operational hypothesis, not a measurement: a real
+#: run must confirm the base actually reaches them and the depth frame stays
+#: valid.  What the code guarantees is that all three numbers are passed
+#: explicitly instead of silently falling back to the script default, which is
+#: what made p0/p1/p2 identical in the round-2 queue before.
+POSES: dict[str, tuple[float, float, float]] = {
+    "p0": (1.35, 0.0, 180.0),
+    "p1": (1.35, 0.35, 193.0),
+    "p2": (1.35, -0.35, 167.0),
+}
+
+HISTORICAL_SPAWN: tuple[float, float, float] = (1.35, 0.0, 180.0)
+
+if POSES["p0"] != HISTORICAL_SPAWN:  # construction-time guard, not a comment
+    raise AssertionError(
+        f"POSES['p0']={POSES['p0']} must equal the historical spawn default "
+        f"{HISTORICAL_SPAWN} so p0 runs stay comparable with the registry"
+    )
+
 COMMON_H = [
     "--gui",
     "--policy",
@@ -79,6 +105,60 @@ COMMON_H = [
 ]
 COMMON_D = ["--gui", "--max-steps", "0", "--images"]
 
+SPAWN_FLAGS = ("--spawn-x", "--spawn-y", "--spawn-yaw-deg")
+
+
+def spawn_args(pose: str) -> list[str]:
+    """The three spawn flags for ``pose``, always passed explicitly."""
+
+    try:
+        x_m, y_m, yaw_deg = POSES[pose]
+    except KeyError:
+        raise ValueError(f"unknown pose {pose!r}; known: {sorted(POSES)}") from None
+    return [
+        "--spawn-x",
+        repr(float(x_m)),
+        "--spawn-y",
+        repr(float(y_m)),
+        "--spawn-yaw-deg",
+        repr(float(yaw_deg)),
+    ]
+
+
+def spawn_triple(command: list[str]) -> tuple[str, str, str] | None:
+    """The ``(x, y, yaw)`` values a command actually carries, or ``None``."""
+
+    values: list[str] = []
+    for flag in SPAWN_FLAGS:
+        if flag not in command:
+            return None
+        index = command.index(flag)
+        if index + 1 >= len(command):
+            return None
+        values.append(command[index + 1])
+    return (values[0], values[1], values[2])
+
+
+def assert_spawn_flags(command: list[str], pose: str) -> None:
+    """Construction-time guard: a command must carry one explicit spawn triple.
+
+    Called from :meth:`Cell.command`, so any cell that would rely on an entry
+    script's hardcoded default fails at build time instead of producing a run
+    whose "different" pose is actually p0.
+    """
+
+    expected = tuple(repr(float(value)) for value in POSES[pose])
+    actual = spawn_triple(command)
+    if actual is None:
+        raise AssertionError(
+            f"command for pose {pose!r} is missing one of {SPAWN_FLAGS}; "
+            "an implicit default would make p0/p1/p2 the same pose"
+        )
+    if actual != expected:
+        raise AssertionError(
+            f"command for pose {pose!r} carries spawn {actual}, expected {expected}"
+        )
+
 
 @dataclass(frozen=True)
 class Cell:
@@ -86,6 +166,10 @@ class Cell:
     object_id: str
     pose: str
     model_key: str
+
+    def __post_init__(self) -> None:
+        if self.pose not in POSES:
+            raise ValueError(f"unknown pose {self.pose!r}; known: {sorted(POSES)}")
 
     @property
     def label(self) -> str:
@@ -99,7 +183,7 @@ class Cell:
         model, base_url = MODELS[self.model_key]
         scene = SCENES[self.object_id]
         if self.arm == "H":
-            return [
+            command = [
                 str(PYTHON),
                 "scripts/run_m4_2_live_scan.py",
                 *COMMON_H,
@@ -120,29 +204,36 @@ class Cell:
                 "--api-base-url",
                 base_url,
             ]
-        return [
-            str(PYTHON),
-            "scripts/run_direct_scan.py",
-            *COMMON_D,
-            "--wall-clock-budget-s",
-            str(WALL_BUDGET_S),
-            "--max-tokens",
-            str(D_MAX_TOKENS[self.model_key]),
-            "--scene-usd",
-            str(scene),
-            "--label",
-            self.label,
-            "--object-id",
-            self.object_id,
-            "--init-pose-id",
-            self.pose,
-            "--condition",
-            self.condition,
-            "--api-model",
-            model,
-            "--api-base-url",
-            base_url,
-        ]
+        else:
+            command = [
+                str(PYTHON),
+                "scripts/run_direct_scan.py",
+                *COMMON_D,
+                "--wall-clock-budget-s",
+                str(WALL_BUDGET_S),
+                "--max-tokens",
+                str(D_MAX_TOKENS[self.model_key]),
+                "--scene-usd",
+                str(scene),
+                "--label",
+                self.label,
+                "--object-id",
+                self.object_id,
+                "--init-pose-id",
+                self.pose,
+                "--condition",
+                self.condition,
+                "--api-model",
+                model,
+                "--api-base-url",
+                base_url,
+            ]
+        # Both arms get the triple: previously only --init-pose-id was passed and
+        # every entry script fell back to (1.35, 0.0, 180 deg), so p0/p1/p2 were
+        # the same pose.  Assert here, at construction, not in the run.
+        command.extend(spawn_args(self.pose))
+        assert_spawn_flags(command, self.pose)
+        return command
 
 
 MIN_DECISIONS_FOR_DONE = 8
@@ -212,7 +303,7 @@ def main() -> int:
     parser.add_argument("--objects", nargs="+", default=["mug", "chair"])
     parser.add_argument("--arms", nargs="+", default=["H", "D"], choices=["H", "D"])
     parser.add_argument("--models", nargs="+", default=["gpt6"], choices=sorted(MODELS))
-    parser.add_argument("--poses", nargs="+", default=["p0"])
+    parser.add_argument("--poses", nargs="+", default=["p0"], choices=sorted(POSES))
     parser.add_argument("--only", default=None, help="run a single label")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--force", action="store_true", help="run even if the cell completed")

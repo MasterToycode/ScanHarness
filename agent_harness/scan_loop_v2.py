@@ -142,6 +142,144 @@ def _needs_server_decision_id(decision_id: object) -> bool:
 #: Executor statuses that mean "this candidate did not produce a usable view".
 _FAILED_STATUSES = frozenset({"execution_failed", "infeasible", "rejected"})
 
+#: A candidate that failed to execute is unselectable for this many *decision
+#: steps*.  Motion failures are often transient (a timeout, one base pose where
+#: IK refuses), so the window expires and the candidate may be retried.  The
+#: chair episode died because the same rejected candidate was re-selected three
+#: times in a row instead of being cooled down.
+_FAILED_CANDIDATE_COOLDOWN_STEPS = 3
+
+#: ``CandidatePool.diagnostics`` key that keeps the cooldown eviction auditable.
+_FAILED_CANDIDATE_COOLDOWN_KEY = "failed_candidate_cooldown"
+
+#: Completion-gate verdict for "gain and growth saturated, but not complete".
+#: A literal, not an import: the gate module is changed in parallel and the loop
+#: must not depend on a constant that may not exist yet.
+_GATE_SATURATED_STATUS = "STOP_SATURATED"
+
+
+def _failed_candidate_history(
+    failed_candidates: Sequence[Any],
+) -> dict[str, dict[str, Any]]:
+    """Normalise ``agent_history.failed_candidates`` to ``{id: {step, reason}}``.
+
+    The latest failure wins: when a candidate failed at step 5 *and* step 6,
+    the cooldown is counted from step 6.  An entry without a step keeps
+    ``step=None`` and is treated as "window unknown" by the filter.
+    """
+
+    history: dict[str, dict[str, Any]] = {}
+    for item in failed_candidates or ():
+        if isinstance(item, Mapping):
+            raw_id = item.get("candidate_id")
+            raw_step = item.get("step")
+            raw_reason = item.get("reason")
+        elif isinstance(item, str):
+            raw_id, raw_step, raw_reason = item, None, None
+        else:
+            continue
+        candidate_id = "" if raw_id is None else str(raw_id)
+        if not candidate_id:
+            continue
+        try:
+            failed_step: int | None = None if raw_step is None else int(raw_step)
+        except (TypeError, ValueError):
+            failed_step = None
+        previous = history.get(candidate_id)
+        if previous is None or (
+            failed_step is not None
+            and (previous["step"] is None or failed_step >= int(previous["step"]))
+        ):
+            history[candidate_id] = {
+                "step": failed_step,
+                "reason": "" if raw_reason is None else str(raw_reason)[:400],
+            }
+    return history
+
+
+def _cooling_failed_candidates(
+    failed_candidates: Sequence[Any],
+    current_step: int | None,
+) -> dict[str, dict[str, Any]]:
+    """Failed candidates still inside their cooldown at ``current_step``.
+
+    A failure recorded at step ``s`` blocks steps ``s + 1 .. s + N`` (N =
+    ``_FAILED_CANDIDATE_COOLDOWN_STEPS``); step ``s`` itself is unaffected
+    because the failure is only recorded after that step's decision.  An entry
+    with no step cannot be windowed and stays blocked, which is the historical
+    "never retry" behaviour.
+    """
+
+    try:
+        step: int | None = None if current_step is None else int(current_step)
+    except (TypeError, ValueError):
+        step = None
+    cooling: dict[str, dict[str, Any]] = {}
+    for candidate_id, entry in _failed_candidate_history(failed_candidates).items():
+        failed_step = entry["step"]
+        if step is None or failed_step is None:
+            cooling[candidate_id] = entry
+            continue
+        elapsed = step - int(failed_step)
+        if 0 < elapsed <= _FAILED_CANDIDATE_COOLDOWN_STEPS:
+            cooling[candidate_id] = entry
+    return cooling
+
+
+def _apply_failed_candidate_cooldown(
+    pool: Any,
+    failed_candidates: Sequence[Any],
+    current_step: int | None,
+) -> Any:
+    """Return the pool without candidates still cooling down after a failure.
+
+    Survivors keep their order, ids and ``feasible`` flags: the only change is
+    that a candidate which just failed cannot be picked again for
+    ``_FAILED_CANDIDATE_COOLDOWN_STEPS`` decision steps.  Evicted ids (with the
+    step that failed) go to ``pool.diagnostics`` so the drop survives into the
+    persisted candidate artifact.  The input pool is never mutated; when
+    nothing is cooling the pool is returned unchanged.
+    """
+
+    if pool is None or not failed_candidates:
+        return pool
+    candidates = tuple(getattr(pool, "candidates", ()) or ())
+    if not candidates:
+        return pool
+    cooling = _cooling_failed_candidates(failed_candidates, current_step)
+    if not cooling:
+        return pool
+    ids = [str(getattr(candidate, "candidate_id", "")) for candidate in candidates]
+    kept = tuple(
+        candidate for candidate, candidate_id in zip(candidates, ids) if candidate_id not in cooling
+    )
+    if len(kept) == len(candidates):
+        return pool
+    try:
+        step_label: int | None = None if current_step is None else int(current_step)
+    except (TypeError, ValueError):
+        step_label = None
+    dropped = [
+        {
+            "candidate_id": candidate_id,
+            "failed_step": cooling[candidate_id]["step"],
+            "reason": cooling[candidate_id]["reason"],
+        }
+        for candidate_id in ids
+        if candidate_id in cooling
+    ]
+    diagnostics = dict(getattr(pool, "diagnostics", None) or {})
+    diagnostics[_FAILED_CANDIDATE_COOLDOWN_KEY] = {
+        "current_step": step_label,
+        "cooldown_steps": int(_FAILED_CANDIDATE_COOLDOWN_STEPS),
+        "dropped": dropped,
+        "dropped_count": len(dropped),
+    }
+    try:
+        return replace(pool, candidates=kept, diagnostics=diagnostics)
+    except TypeError:  # pragma: no cover - exotic pool type
+        return pool
+
 
 @dataclass(frozen=True)
 class _ExpandError:
@@ -414,6 +552,89 @@ def _metric_value(aggregates: Mapping[str, Any], key: str) -> float | None:
     if isinstance(item, (int, float)):
         return float(item)
     return None
+
+
+def _termination_payload(
+    code: str,
+    reason: str,
+    *,
+    step: int,
+    stop_report: Any | None,
+    snapshot: Mapping[str, Any] | None,
+    failures: int,
+) -> dict[str, Any]:
+    """The termination record written to ``loop_result.json`` (no ``self`` needed)."""
+
+    payload: dict[str, Any] = {
+        "code": code,
+        "reason": reason,
+        "decision_steps": step,
+        "consecutive_failures": failures,
+        "stop_status": getattr(stop_report, "status", None),
+    }
+    if stop_report is not None:
+        payload["stop_report"] = {
+            "status": getattr(stop_report, "status", None),
+            "allowed": getattr(stop_report, "allowed", None),
+            "reasons": list(getattr(stop_report, "reasons", ()) or ()),
+            "blocking_conditions": list(getattr(stop_report, "blocking_conditions", ()) or ()),
+            "metrics_used": dict(getattr(stop_report, "metrics_used", {}) or {}),
+            "unavailable_metrics": list(getattr(stop_report, "unavailable_metrics", ()) or ()),
+        }
+    if snapshot is not None:
+        meta = dict(snapshot.get("metadata") or {})
+        payload["map_version"] = meta.get("map_version")
+        payload["snapshot_id"] = meta.get("snapshot_id")
+        assessment = dict(snapshot.get("reconstruction_evidence") or {})
+        payload["aggregates"] = {
+            family: {
+                key: _metric_value(block, key)
+                for key in (
+                    "completeness_score",
+                    "reliability_score",
+                    "undone_surface_fraction",
+                    "unexplored_direction_fraction",
+                    "unreliable_patch_fraction",
+                    "surface_frontier_voxels",
+                )
+            }
+            for family, block in assessment.items()
+            if isinstance(block, Mapping)
+        }
+    return payload
+
+
+def _gate_saturation_termination(
+    gate_status: Any,
+    *,
+    step: int,
+    stop_report: Any | None,
+    snapshot: Mapping[str, Any] | None,
+    failures: int,
+) -> dict[str, Any] | None:
+    """Termination payload for the gate's ``STOP_SATURATED`` verdict, else ``None``.
+
+    Saturation means "gain and growth are flat and no high-value unobserved
+    region is left, but the reconstruction is *not* complete".  ``completed`` is
+    therefore pinned to ``False`` so no downstream report can resell a
+    saturated episode as a finished one.  Any other status (including the
+    complete/blocked verdicts) returns ``None``, which is also why the caller's
+    branch stays inert when the gate is disabled.
+    """
+
+    if str(gate_status or "") != _GATE_SATURATED_STATUS:
+        return None
+    payload = _termination_payload(
+        _GATE_SATURATED_STATUS,
+        "completion gate reported gain/growth saturation with no high-value "
+        "unobserved region; this is a stop, not a completion",
+        step=step,
+        stop_report=stop_report,
+        snapshot=snapshot,
+        failures=failures,
+    )
+    payload["completed"] = False
+    return payload
 
 
 class AgentScanLoopV2:
@@ -1177,8 +1398,35 @@ class AgentScanLoopV2:
         snapshot_id, _ordinal = runtime.next_snapshot(step=step, map_version=map_version)
         return snapshot_id
 
-    def _commit_pool(self, harness: Any, pool: Any) -> Any:
-        """Commit the pool and (D1 P0-2) attach its identity to the candidates."""
+    def _commit_pool(
+        self,
+        harness: Any,
+        pool: Any,
+        *,
+        failed_candidates: Sequence[Any] = (),
+        step: int | None = None,
+    ) -> Any:
+        """Commit the pool and (D1 P0-2) attach its identity to the candidates.
+
+        M5: this is the single point that drops a candidate still cooling down
+        after a failure, and it runs *before* any consumer (snapshot, policy,
+        executor, pool history) sees the pool.  Cooling therefore needs no
+        per-consumer guards, and the committed identity already excludes the
+        failed candidate, so the executor's alternative list cannot resurrect
+        it either.
+        """
+        pool = _apply_failed_candidate_cooldown(pool, failed_candidates, step)
+        cooldown = dict(
+            (getattr(pool, "diagnostics", None) or {}).get(_FAILED_CANDIDATE_COOLDOWN_KEY) or {}
+        )
+        if cooldown:
+            self._log(
+                f"[m5] step {step}: candidate cooldown removed "
+                + ", ".join(
+                    f"{entry.get('candidate_id')} (failed at step {entry.get('failed_step')})"
+                    for entry in cooldown.get("dropped", ())
+                )
+            )
         runtime = self._versioning_runtime(harness)
         commit = None
         try:
@@ -2771,43 +3019,14 @@ class AgentScanLoopV2:
         snapshot: Mapping[str, Any] | None,
         failures: int,
     ) -> dict[str, Any]:
-        payload: dict[str, Any] = {
-            "code": code,
-            "reason": reason,
-            "decision_steps": step,
-            "consecutive_failures": failures,
-            "stop_status": getattr(stop_report, "status", None),
-        }
-        if stop_report is not None:
-            payload["stop_report"] = {
-                "status": getattr(stop_report, "status", None),
-                "allowed": getattr(stop_report, "allowed", None),
-                "reasons": list(getattr(stop_report, "reasons", ()) or ()),
-                "blocking_conditions": list(getattr(stop_report, "blocking_conditions", ()) or ()),
-                "metrics_used": dict(getattr(stop_report, "metrics_used", {}) or {}),
-                "unavailable_metrics": list(getattr(stop_report, "unavailable_metrics", ()) or ()),
-            }
-        if snapshot is not None:
-            meta = dict(snapshot.get("metadata") or {})
-            payload["map_version"] = meta.get("map_version")
-            payload["snapshot_id"] = meta.get("snapshot_id")
-            assessment = dict(snapshot.get("reconstruction_evidence") or {})
-            payload["aggregates"] = {
-                family: {
-                    key: _metric_value(block, key)
-                    for key in (
-                        "completeness_score",
-                        "reliability_score",
-                        "undone_surface_fraction",
-                        "unexplored_direction_fraction",
-                        "unreliable_patch_fraction",
-                        "surface_frontier_voxels",
-                    )
-                }
-                for family, block in assessment.items()
-                if isinstance(block, Mapping)
-            }
-        return payload
+        return _termination_payload(
+            code,
+            reason,
+            step=step,
+            stop_report=stop_report,
+            snapshot=snapshot,
+            failures=failures,
+        )
 
     def _update_multires(self, observation, map_version: int, step: int, record, errors: list[str]) -> None:
         """Mirror one fused frame into the passive multires map (M4-2.2C, C1).
@@ -3217,7 +3436,9 @@ class AgentScanLoopV2:
 
             attach_points, attach_env = self._attachment_arrays()
             quality, reliability = self._quality_payload(harness)
-            pool = self._commit_pool(harness, pool)
+            pool = self._commit_pool(
+                harness, pool, failed_candidates=failed_candidates, step=step
+            )
             pool_identity = self._pool_identity_payload(pool)
             snapshot_id = self._versioned_snapshot_id(harness, step=step, map_version=map_before)
             runtime = self._versioning_runtime(harness)
@@ -3420,6 +3641,9 @@ class AgentScanLoopV2:
                             getattr(gate_report, "blocking_conditions", ()) or ()
                         )[:8],
                         "reasons": list(getattr(gate_report, "reasons", ()) or ()),
+                        # M5: only the complete verdict counts as completion; a
+                        # saturated stop is recorded as such, never as "done".
+                        "completed": gate_status == "OPERATIONALLY_COMPLETE",
                     }
                 )
                 gate_blocked_streak = (
@@ -3596,6 +3820,33 @@ class AgentScanLoopV2:
                         notes=("completion_v2:COMPLETE",),
                     )
                     break
+                # M5: SATURATED is the gate's "stop, but never completion"
+                # verdict.  It must end the run from the *v2* path (the v1
+                # branch above never emits this status); the payload pins
+                # ``completed`` to False.
+                if (
+                    cfg.completion_v2_mode == "enforce"
+                    and v2_status == _GATE_SATURATED_STATUS
+                    and bool(getattr(v2_report, "allowed", False))
+                ):
+                    saturation = _gate_saturation_termination(
+                        v2_status,
+                        step=step,
+                        stop_report=v2_report,
+                        snapshot=snapshot_dict,
+                        failures=failures,
+                    )
+                    if saturation is not None:
+                        termination = saturation
+                        self._rec_finish(
+                            step=step,
+                            status="stopped_by_completion_v2",
+                            harness=harness,
+                            map_version_after=map_before,
+                            termination=termination,
+                            notes=("completion_v2:STOP_SATURATED",),
+                        )
+                        break
 
             decision = None
             validation: ValidationResult | None = None
@@ -3721,6 +3972,11 @@ class AgentScanLoopV2:
                     "feasibility_not_checked",
                     "invalid_evidence",
                     "unavailable_evidence",
+                    # M5: the policy re-picked a candidate that is still cooling
+                    # down after an execution failure.  The pool no longer
+                    # contains it, so treat it like a dead target and let the
+                    # local NBV continue instead of burning the error budget.
+                    "candidate_known_failed",
                 } & set(rejection_codes)
                 if dead_target_codes:
                     local_decision = self._local_nbv_decision(
@@ -3943,6 +4199,20 @@ class AgentScanLoopV2:
             # M5: the factor the chosen candidate's ranking key carried, so the
             # decision is auditable even though the pool itself is not persisted.
             self._stamp_calibration(record, decision.action.candidate_id)
+            cooldown = dict(
+                (getattr(pool, "diagnostics", None) or {}).get(_FAILED_CANDIDATE_COOLDOWN_KEY) or {}
+            )
+            if cooldown:
+                # M5: keep the eviction in the step record, so the report says
+                # which failed candidate the policy was stopped from re-picking
+                # (the pool artifact repeats it under diagnostics).
+                record.notes = tuple(record.notes) + (
+                    "cooled_failed_candidates:"
+                    + ",".join(
+                        str(entry.get("candidate_id"))
+                        for entry in cooldown.get("dropped", ())
+                    ),
+                )
             if validator_fallback is not None:
                 record.fallback_used = True
                 record.fallback_reason = str(validator_fallback["reason"])
@@ -4042,7 +4312,9 @@ class AgentScanLoopV2:
                 quality, reliability = self._quality_payload(harness)
                 # Batch 2A: an EXPAND rebuild is a *new* snapshot identity even
                 # when the map content did not change.
-                pool = self._commit_pool(harness, pool)
+                pool = self._commit_pool(
+                    harness, pool, failed_candidates=failed_candidates, step=step
+                )
                 pool_identity = self._pool_identity_payload(pool)
                 expanded_snapshot_id = self._versioned_snapshot_id(harness, step=step, map_version=map_before)
                 snapshot = self.snapshot_builder.build(

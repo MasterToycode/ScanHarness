@@ -368,6 +368,7 @@ class IsaacMotionBackend:
             action_id=action_id,
             action_type=ActionType.MOVE_TO_VIEW,
             target_camera_pose_world=camera,
+            look_at_world=plan.goal.look_at_world,
             preferred_base_pose_world=preferred_base,
             standoff_m=plan.goal.standoff_m,
         )

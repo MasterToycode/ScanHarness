@@ -29,6 +29,13 @@ from typing import Any, Mapping, Sequence
 
 DECISION_SCHEMA_VERSION = "m3-2.2.decision.1"
 
+#: M5: how many decision steps a candidate stays unselectable after it failed.
+#: Must stay equal to ``scan_loop_v2._FAILED_CANDIDATE_COOLDOWN_STEPS``: the loop
+#: owns the pool filter, the validator mirrors the same window for a policy that
+#: names a candidate the (already filtered) snapshot no longer contains.
+#: ``tests/test_m5_failure_memory.py`` asserts the two constants agree.
+_FAILED_CANDIDATE_COOLDOWN_STEPS = 3
+
 CONTROL_KEY_FRAGMENTS: tuple[str, ...] = (
     "velocity",
     "velocit",
@@ -404,19 +411,83 @@ def _known_region_ids(snapshot_dict: Mapping[str, Any]) -> set[str]:
     return ids
 
 
-def _failed_candidate_ids(snapshot_dict: Mapping[str, Any]) -> set[str]:
-    """Candidate ids the loop already failed to execute (agent_history)."""
+def _failed_candidate_steps(snapshot_dict: Mapping[str, Any]) -> dict[str, int | None]:
+    """Per-candidate last failure step from ``agent_history.failed_candidates``.
+
+    A repeated failure moves the bookmark to the later step: failing at step 5
+    and again at step 6 cools the candidate from step 6.  Entries without a
+    ``step`` (and bare string entries) keep ``None`` -- their age is unknown.
+    """
 
     history = snapshot_dict.get("agent_history") or {}
     if not isinstance(history, Mapping):
-        return set()
-    failed: set[str] = set()
+        return {}
+    steps: dict[str, int | None] = {}
     for item in history.get("failed_candidates") or ():
-        if isinstance(item, Mapping) and item.get("candidate_id"):
-            failed.add(str(item["candidate_id"]))
+        if isinstance(item, Mapping):
+            raw_id = item.get("candidate_id")
+            raw_step = item.get("step")
         elif isinstance(item, str):
-            failed.add(item)
-    return failed
+            raw_id, raw_step = item, None
+        else:
+            continue
+        candidate_id = "" if raw_id is None else str(raw_id)
+        if not candidate_id:
+            continue
+        try:
+            failed_step: int | None = None if raw_step is None else int(raw_step)
+        except (TypeError, ValueError):
+            failed_step = None
+        previous = steps.get(candidate_id)
+        if candidate_id not in steps or (
+            failed_step is not None and (previous is None or failed_step >= int(previous))
+        ):
+            steps[candidate_id] = failed_step
+    return steps
+
+
+def _decision_step(snapshot_dict: Mapping[str, Any]) -> int | None:
+    """The loop's current decision step as recorded in the snapshot, if any."""
+
+    blocks = [snapshot_dict.get("metadata"), snapshot_dict.get("task_state")]
+    for block in blocks:
+        if not isinstance(block, Mapping):
+            continue
+        for key in ("decision_step", "completed_steps"):
+            value = block.get(key)
+            if isinstance(value, bool):
+                continue
+            try:
+                return int(value)
+            except (TypeError, ValueError):
+                continue
+    return None
+
+
+def _cooling_failed_candidate_ids(snapshot_dict: Mapping[str, Any]) -> set[str]:
+    """Failed candidate ids still inside their cooldown at the snapshot's step.
+
+    A failure at step ``s`` blocks steps ``s + 1 .. s + N`` (N =
+    ``_FAILED_CANDIDATE_COOLDOWN_STEPS``); the failure is only recorded after
+    step ``s`` has decided, so step ``s`` itself is not blocked.  A failure with
+    no recorded step, or a snapshot with no decision step, cannot be windowed
+    and is treated as permanently failed -- the pre-cooldown behaviour that the
+    older snapshots and their tests rely on.
+    """
+
+    steps = _failed_candidate_steps(snapshot_dict)
+    if not steps:
+        return set()
+    current = _decision_step(snapshot_dict)
+    cooling: set[str] = set()
+    for candidate_id, failed_step in steps.items():
+        if current is None or failed_step is None:
+            cooling.add(candidate_id)
+            continue
+        elapsed = current - failed_step
+        if 0 < elapsed <= _FAILED_CANDIDATE_COOLDOWN_STEPS:
+            cooling.add(candidate_id)
+    return cooling
 
 
 def _metadata(snapshot_dict: Mapping[str, Any]) -> dict[str, Any]:
@@ -562,20 +633,28 @@ class DecisionValidator:
     def _check_candidate_exists(self, decision: ScanDecisionV2) -> list[ValidationIssue]:
         if decision.action.kind is not DecisionAction.SELECT_VIEW:
             return []
-        candidate = self._find_candidate(decision.action.candidate_id)
+        candidate_id = decision.action.candidate_id
+        # M5: check the cooldown *before* the snapshot lookup.  The loop now drops
+        # a cooling candidate from the pool before the snapshot is built, so a
+        # re-selection arrives here as "not in the snapshot"; reporting it as
+        # ``candidate_known_failed`` keeps the cause visible (and preserves the
+        # old per-episode rejection for entries without a step).
+        if candidate_id is not None and str(candidate_id) in _cooling_failed_candidate_ids(
+            self.snapshot
+        ):
+            return [
+                ValidationIssue(
+                    "candidate_known_failed",
+                    f"candidate {candidate_id!r} failed earlier in this episode and is "
+                    f"still cooling down ({_FAILED_CANDIDATE_COOLDOWN_STEPS} step window)",
+                )
+            ]
+        candidate = self._find_candidate(candidate_id)
         if candidate is None:
             return [
                 ValidationIssue(
                     "unknown_candidate",
                     f"candidate {decision.action.candidate_id!r} is not in the current snapshot",
-                )
-            ]
-        failed = _failed_candidate_ids(self.snapshot)
-        if decision.action.candidate_id in failed:
-            return [
-                ValidationIssue(
-                    "candidate_known_failed",
-                    f"candidate {decision.action.candidate_id!r} already failed earlier in this episode",
                 )
             ]
         return []

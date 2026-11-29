@@ -1,8 +1,9 @@
 # configs/completion_gate_v2_main.json —— 预注册主协议
 
-冻结时间：2026-11-27（判据修复轮之后、下一次真实 API 运行之前）
-sha256：`0c8d54c6210f818769c2145719be0f9c706a99388bd64397891eecda3169a7e9`
+当前冻结时间：2026-11-29（停止门重建轮之后，见文末「2026-11-29 修订：停止门语义重建」）
+当前 sha256：`6aab3465f4eae43975aba1f1e7b1f18f84a6e8708e8c1c858490677779bc89e4`
 注册位置：`scripts/run_m4_2_live_scan.py` 的 `PREREGISTERED_COMPLETION_V2_CONFIG_SHA256`
+历史 sha：2026-11-27 `0c8d54c6…` → 2026-11-29（min_surface_voxels 800→200）`52b8828e…` → 当前 `6aab3465…`。每次修订都在文末留一节，历史 run 用当时的 sha 复核，不改写。
 
 ## 这份配置是什么
 
@@ -21,6 +22,8 @@ sha256：`0c8d54c6210f818769c2145719be0f9c706a99388bd64397891eecda3169a7e9`
 
 因此用本配置跑 24 步，**预期不出现 `STOP_COMPLETE`**，而是逐轮 V2 拒绝 + 预算/无可行候选终止。出现 `STOP_COMPLETE` 反而是需要解释的异常（要么这次真的扫到位了，要么某处又出现了恒真判据）。
 
+> **2026-11-29 注**：上面这段预期属于「directional/band/region 仍为硬否决」的旧语义。停止门重建后三项降级为 `non_veto:` 诊断，预期随之失效，以文末修订节为准。
+
 ## 不允许的用法
 
 - 不许为了让某次运行出现 `STOP_COMPLETE` 而修改本文件（改了 sha256 就变成 exploratory，这是设计上的防呆）。
@@ -33,3 +36,26 @@ sha256：`0c8d54c6210f818769c2145719be0f9c706a99388bd64397891eecda3169a7e9`
 - 200 = 机身 6% / chair 6% / mug 18%，仍是"扫到东西了"的下界。
 - 伴随更新：`configs/completion_gate_v2_main.json` 已同步，`PREREGISTERED_COMPLETION_V2_CONFIG_SHA256` 改为
   `52b8828eb4b7f6d7804ec9956059e75d5c5eb4b59261ba0a3f834afdd99e4580`。此前用旧 sha 跑过的 run 仍可用旧 sha 复核（历史不改写）。
+
+## 2026-11-29 修订：停止门语义重建（Batch 4）
+
+触发原因：审计确认三项判据的**分母不可达**，不是「这次扫得不够好」——
+
+- `directional_coverage 0.55`：分母含从未可见的背面方向，单侧扫描物理上限≈0.50 → 恒假；
+- `min_band_coverage 0.45`：`_band_coverage` 分的是 X 向表面**质量分布**，不是完整性 → 与「扫全了没有」无关；
+- `min_region_coverage 0.85`：分母含 OBB 内部的自由空气格 → 与表面覆盖率不同尺度。
+
+同时两处口径错误：`recent_failure_count` 读全 episode 累计（一次早期小失败永久卡门）；budget 只读 task_state，不读循环写在 metadata 的 `budget_exhausted`。
+
+改动（其余 23 项字段未动）：
+
+1. 上述三项改为 `non_veto:*` 诊断，仍写进 evidence/reasons，但不再单独否决；`strict_coverage_gate: true` 可一键回到旧硬判（离线审计用）。
+2. 仍硬判：`surface_voxel_count`、`max_undone`、`high_value_unobserved`、hypothesis/underside。
+3. `failure_window_steps: 5`，只数决策步前 5 步内；步数未知时退化为总数并记 `failure_window_degraded:*`。
+4. budget 追加读 `metadata.budget_exhausted`；预算耗尽永远是 `STOP_BUDGET`，不是完成。
+5. 新增 `STOP_SATURATED`：有活但增益不再动时的**停止信号**，`allowed=True` 但永不等于 COMPLETE（reason 固定带 `saturated_not_completion`）；要求 `surface_voxel_count >= min_surface_voxels`（空地图没有「饱和」）。
+6. 优先级：`STOP_BUDGET > STOP_EXECUTION_FAILURE > UNCERTAIN > COMPLETE > STOP_SATURATED > BLOCKED > INCOMPLETE`。
+
+新 sha256 = `6aab3465f4eae43975aba1f1e7b1f18f84a6e8708e8c1c858490677779bc89e4`，已同步 `PREREGISTERED_COMPLETION_V2_CONFIG_SHA256`。
+
+**必须如实写进论文口径的风险**：降级后默认门比旧门松，能在「浅但自洽」的重建上给 COMPLETE（例：surface 250 > 200、undone 低、high_value 0）。它现在是**停止权威**，不是完整性证明。真正衡量重建好坏的是离线 GT 指标（R@2cm / R@1%L / F1 / Chamfer），门的职责只是「别再拍了」。
