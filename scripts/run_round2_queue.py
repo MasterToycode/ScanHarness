@@ -36,6 +36,7 @@ REGISTRY = ROOT / "runs" / "registry.jsonl"
 
 SCENES = {
     "aircraft_s3": ROOT / "assets" / "m2b1" / "m2b1_workcell.usd",
+    "aircraft_full": ROOT / "assets" / "aircraft_full" / "aircraft_full_scene.usd",
     "mug": ROOT / "assets" / "m5_generic" / "mug_scene.usd",
     "chair": ROOT / "assets" / "m5_generic" / "chair_scene.usd",
 }

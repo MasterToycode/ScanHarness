@@ -83,6 +83,7 @@ if str(PROJECT_ROOT) not in sys.path:
 #: object_id -> (gt mesh relative path, lift in metres)
 GT_REGISTRY: dict[str, tuple[str, float]] = {
     "aircraft_s3": ("assets/aircraft_fuselage_s3_gt.obj", 0.45),
+    "aircraft_full": ("assets/aircraft_full/processed/aircraft_full.obj", 0.40),
     "mug": ("assets/m5_generic/mug_gt.obj", 0.0),
     "chair": ("assets/m5_generic/chair_gt.obj", 0.0),
 }
