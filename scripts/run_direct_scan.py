@@ -69,6 +69,14 @@ PREREGISTERED_DIRECT_CONFIG_SHA256: dict[str, str] = {
     # completion cap: deepseek-flash is a reasoning model and spends the first
     # thousands of tokens thinking, so 2000 leaves nothing for the JSON answer.
     "D_deepseek": "ddd43bc1a2dc1f37e5f87e76a5c9db30a5efebb97c0598e8668a0c3dcb1853a3",
+    # 2026-11-29: same policy, but the wall clock is a watchdog (15000 s) instead
+    # of the 3000 s budget, and the run is capped by *actions* so the two arms
+    # compare at equal steps.  Needed because aircraft_full (2.71 m span) takes
+    # 115-230 s per action on the direct path; a 3000 s wall cut it off at ~18
+    # actions while H ran 58.  The control run at 2026-11-29 21:59 used this
+    # config while carrying --condition D_deepseek, so it reports itself as
+    # exploratory; every later main-table cell must use this key.
+    "D_deepseek_v2": "726c871e928dcd9a9417e68538413a56156f7eda2c00719ca371416d8e991fc7",
 }
 
 
