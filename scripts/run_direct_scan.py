@@ -165,8 +165,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--condition", default="D_gpt6")
     parser.add_argument(
         "--spawn-x", type=float, default=None,
-        help="Base spawn X (m). Omitted keeps the simulator default.",
-    )
+        help="Base spawn X (m). Omitted keeps the simulator default.",    )
     parser.add_argument(
         "--spawn-y", type=float, default=None,
         help="Base spawn Y (m). Omitted keeps the simulator default.",
@@ -174,6 +173,14 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--spawn-yaw-deg", type=float, default=None,
         help="Base spawn yaw (deg). Omitted keeps the simulator default.",
+    )
+    parser.add_argument(
+        "--map-bounds-lo-m", type=float, nargs=3, default=None,
+        help="Map lower corner (x y z) in metres; needs --map-bounds-hi-m too.",
+    )
+    parser.add_argument(
+        "--map-bounds-hi-m", type=float, nargs=3, default=None,
+        help="Map upper corner (x y z) in metres; needs --map-bounds-lo-m too.",
     )
     parser.add_argument("--save-step-clouds", dest="save_step_clouds", action="store_true", default=True)
     parser.add_argument("--no-save-step-clouds", dest="save_step_clouds", action="store_false")
@@ -206,6 +213,17 @@ def main() -> int:
             map_res_m=float(args.map_res),
             safety_filter_enabled=bool(args.safety_filter),
             save_views=False,
+            # Objects larger than the default workcell (aircraft_full spans
+            # 2.71 m) need a bigger map or the wingtips fall outside it.  Only
+            # applied when given, so existing runs keep their exact bounds.
+            **(
+                {}
+                if args.map_bounds_lo_m is None or args.map_bounds_hi_m is None
+                else {
+                    "map_bounds_lo_m": tuple(float(v) for v in args.map_bounds_lo_m),
+                    "map_bounds_hi_m": tuple(float(v) for v in args.map_bounds_hi_m),
+                }
+            ),
             # Same rule as the H runner: override only when asked, so a run
             # without spawn flags keeps the simulator defaults exactly.
             **(
