@@ -44,12 +44,15 @@ SCENES = {
 MODELS = {
     "gpt6": ("codex/gpt-6-astra", "http://127.0.0.1:3425/v1"),
     "deepseek": ("deepseek-flash", "https://api.deepseek.com"),
+    # 2026-11-29: the gpt-6-astra allowance ran out mid-episode (STOP_QUOTA at
+    # decision 42); 6.1-sol is the decided replacement for the next cell.
+    "gpt61sol": ("codex/gpt-6.1-sol", "http://127.0.0.1:3425/v1"),
 }
 
 #: Completion-token cap the D arm needs per model.  deepseek-flash is a reasoning
 #: model: 2000 tokens are spent thinking and the JSON answer never appears, so the
 #: pre-registered D_deepseek config uses 6000 (its hash encodes this).
-D_MAX_TOKENS = {"gpt6": 2000, "deepseek": 6000}
+D_MAX_TOKENS = {"gpt6": 2000, "gpt61sol": 2000, "deepseek": 6000}
 
 WALL_BUDGET_S = 3000
 
@@ -374,3 +377,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
