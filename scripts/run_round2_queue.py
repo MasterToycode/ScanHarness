@@ -77,8 +77,16 @@ if POSES["p0"] != HISTORICAL_SPAWN:  # construction-time guard, not a comment
         f"{HISTORICAL_SPAWN} so p0 runs stay comparable with the registry"
     )
 
+#: New runs go to their own root.  ``runs/m4_2`` holds the M4-era API runs plus the
+#: 2026-11-27..29 M5 runs that reports cite by path, so a new protocol must not keep
+#: piling into it (see ``docs/RUNS_LAYOUT_20261129.md``).  ``runs/registry.jsonl``
+#: stays at a fixed path, so resume detection is unaffected.
+EPISODE_ROOT = "runs/m5_v2"
+
 COMMON_H = [
     "--gui",
+    "--episode-root",
+    EPISODE_ROOT,
     "--policy",
     "generic_c2f",
     "--thinking",
@@ -103,7 +111,7 @@ COMMON_H = [
     "--max-yaw-drift-deg",
     "20",
 ]
-COMMON_D = ["--gui", "--max-steps", "0", "--images"]
+COMMON_D = ["--gui", "--episode-root", EPISODE_ROOT, "--max-steps", "0", "--images"]
 
 SPAWN_FLAGS = ("--spawn-x", "--spawn-y", "--spawn-yaw-deg")
 
