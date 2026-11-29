@@ -94,6 +94,8 @@ $env:AIRCRAFT_TARGET_TRIS='600000'
 
 orig→dec 的尾部（17.12 mm）只落在被削掉的翼尖上，与 0.49 % 翼展损失一致。相对 20 mm 的评测容差，600 k 档的几何损失可以忽略，因此 **GT 用这份 600 k 网格**，而不是全分辨率件（后者 50 MB，每次评测都要重新加载）。
 
+外观（四视图，点云着色渲染，非 Isaac 截图）：`docs/figures/aircraft_full_views_20261129.png`；单张立体视图 `docs/figures/aircraft_full_iso_20261129.png`。两张图由 `_scratch` 里的临时渲染脚本从 `aircraft_full.obj` 采样生成，不入库（`.gitignore` 忽略 `*.png`）。
+
 ## 5. 场景与 GT 必须是同一个网格
 
 `assets/aircraft_full/aircraft_full_scene.usd`（4.53 MB，`upAxis=Z`，`metersPerUnit=1`）：
