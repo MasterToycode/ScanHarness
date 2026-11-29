@@ -1198,13 +1198,34 @@ def generic_region_probe_specs(
 # stage transition and model
 # --------------------------------------------------------------------------- #
 def _high_value_unobserved(rows, views) -> int:
-    """Unobserved cells whose probe priority reaches the high-value floor."""
+    """Unobserved cells with a high-value hypothesis **that a feasible view can see**.
+
+    Counting every high-value cell regardless of reachability is what kept the
+    live aircraft run at ``INCOMPLETE`` for 58 decisions while the offline GT
+    said 95.8 % of the surface was already covered: the surviving cells were
+    wing-root shadows no camera pose can reach, so the counter could never fall
+    to the threshold.  A blind spot is a limitation of the robot, not unfinished
+    work, so it must not hold completion hostage.
+
+    Falls back to the unreachable-inclusive count when no view is feasible --
+    with no evidence about reachability the gate must stay conservative rather
+    than declare success.
+
+    Returns the number of *cells*, not of (cell, direction) probes.
+    """
+
     if not rows:
         return 0
     status_by_id = {row.region_id: row.status for row in rows}
     probes = generic_region_probe_specs(rows, views, max_regions=len(rows), min_hypothesis=0.0)
-    return sum(
-        1
+    reachable = {
+        region_id
+        for view in (views or ())
+        if bool(getattr(view, "feasible", False))
+        for region_id in (getattr(view, "target_region_ids", ()) or ())
+    }
+    high_value = {
+        probe.region_id
         for probe in probes
         if status_by_id.get(probe.region_id) == STATUS_UNOBSERVED
         and probe.priority >= HIGH_VALUE_PRIORITY
@@ -1212,7 +1233,9 @@ def _high_value_unobserved(rows, views) -> int:
         # empty cell.  Zero-surface priors are capped below 0.6 elsewhere; they
         # remain selectable for exploration but do not block completion.
         and probe.hypothesis_confidence >= 0.6
-    )
+        and (not reachable or probe.region_id in reachable)
+    }
+    return len(high_value)
 
 
 def _ready_evaluation(rows, views, *, direction_floor, residual_cap, stability, capture_floor, step_cap, captures):

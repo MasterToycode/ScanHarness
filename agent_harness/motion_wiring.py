@@ -35,6 +35,7 @@ from m2b.motion.astar import BaseGrid
 from m2b.nbv.candidates import ViewCandidate
 from m2b.nbv.feasibility import FeasibilityConfig, check_candidate
 from m2b.platform.isaac_sim import base_pose_from_camera_pose
+from m2b.platform.safety import camera_inside_base
 from rgbd_recon.transforms import Transform
 
 from .motion_backend import (
@@ -90,6 +91,26 @@ class IsaacPosePlanner:
         )
 
     # ------------------------------------------------------------------ API
+    @staticmethod
+    def _camera_inside_base(simulator: Any, base_pose: Any, eye_world: Any) -> bool:
+        """Would the safety filter refuse this camera pose against this base pose?
+
+        Reads the filter's own configuration off the simulator so planning and
+        execution cannot drift apart; when the filter is off, nothing is refused
+        here either.
+        """
+
+        config = getattr(getattr(simulator, "_safety", None), "config", None)
+        if config is None or not bool(getattr(config, "enabled", False)):
+            return False
+        return camera_inside_base(
+            eye_world,
+            base_pose,
+            base_radius_m=float(getattr(config, "base_radius_m", 0.30)),
+            clearance_m=float(getattr(config, "clearance_m", 0.12)),
+            base_height_m=float(getattr(config, "base_height_m", 0.45)),
+        )
+
     def __call__(self, goal: CameraPoseGoal) -> PoseFeasibility:
         if not isinstance(goal, CameraPoseGoal):
             raise TypeError("goal must be a CameraPoseGoal")
@@ -218,8 +239,16 @@ class IsaacPosePlanner:
                 ),
                 "arm_cost_rad": None if verdict.arm_cost_rad is None else float(verdict.arm_cost_rad),
             }
+            # The execution-time filter rejects a camera inside the chassis footprint.
+            # Checking it here as well keeps ``feasible`` honest: a plan that the
+            # simulator will refuse is not a plan, and the episode otherwise spends
+            # its whole failure budget discovering that at execution time.
+            inside_base = self._camera_inside_base(sim, candidate_base, camera.translation)
+            attempt["camera_inside_base"] = bool(inside_base)
+            if verdict.ok and inside_base:
+                attempt["reason"] = "camera_inside_base"
             attempts.append(attempt)
-            if verdict.ok:
+            if verdict.ok and not inside_base:
                 return PoseFeasibility(
                     feasible=True,
                     reason="ok",
@@ -236,7 +265,7 @@ class IsaacPosePlanner:
                         "attempts": attempts,
                     },
                 )
-            best_failure = str(verdict.reason)
+            best_failure = "camera_inside_base" if (verdict.ok and inside_base) else str(verdict.reason)
         return PoseFeasibility(
             feasible=False,
             reason=best_failure,

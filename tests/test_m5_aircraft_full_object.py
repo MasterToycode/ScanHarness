@@ -7,7 +7,7 @@ that has to know about an object knows about this one.  Both are asserted here.
 
 Frame contract (``scripts/normalise_aircraft_asset.py``):
 
-* Z up, metres, span along Y = 1.70 m target (600 k-triangle decimation keeps 1.6917 m),
+* Z up, metres, span along Y = 2.71 m target (600 k-triangle decimation keeps 2.7100 m),
 * bottom of the mesh at Z = 0, centred on X = Y = 0,
 * in the scene it is lifted onto two saddle stands to ``LIFT_M``; the offline GT uses the
   same lift, so the camera and the metric agree about where the belly is.
@@ -35,9 +35,11 @@ SCENE = ASSET_DIR / "aircraft_full_scene.usd"
 SOURCE = ASSET_DIR / "source" / "X-57.glb"
 
 #: Extents of the committed mesh (metres).  Measured, not designed: the decimator drops
-#: 0.49 % of the span on the thin wing tips, hence 1.6917 rather than 1.70.
-GT_EXTENTS = (1.3101, 1.6917, 0.4748)
-TARGET_SPAN_M = 1.70
+#: 0.49 % of the span on the thin wing tips, hence 2.7100 rather than 2.71.  The object
+#: is scaled 1.6x over the first import so the robot (0.57 m base exclusion) stops being
+#: the same size as the thing it scans.
+GT_EXTENTS = (2.0988, 2.7100, 0.7607)
+TARGET_SPAN_M = 2.71
 LIFT_M = 0.45
 
 
@@ -100,8 +102,8 @@ class AircraftFullAssetTest(unittest.TestCase):
 
         # Two stands on Z=0 hold the fuselage up.  Their pads do not share a height: the
         # X-57 belly slopes ~12 cm down toward the nose, so the aft pad is taller.  What
-        # must hold is that the *lowest* pad touches the lowest skin (no floating stand)
-        # and that no pad pokes up into the airframe.
+        # must hold is that a pad actually carries the airframe (one of them meets the skin
+        # within a few millimetres of the lowest point) and that no pad pokes up into it.
         pad_tops = []
         for name in ("Stand_Nose", "Stand_Aft"):
             base = stage.GetPrimAtPath(f"/World/SupportStands/{name}/Base")
@@ -114,8 +116,11 @@ class AircraftFullAssetTest(unittest.TestCase):
             self.assertGreaterEqual(float(pad_hi[2]), LIFT_M - 1e-4, name)
             self.assertLessEqual(float(pad_hi[2]), LIFT_M + GT_EXTENTS[2], name)
             pad_tops.append(float(pad_hi[2]))
-        self.assertAlmostEqual(min(pad_tops), LIFT_M, places=4)
-        self.assertGreater(max(pad_tops), LIFT_M, "a flat belly would not need a tall pad")
+        # The belly is curved, so the pad that happens to sit at the lowest skin is level
+        # with LIFT_M only up to its own footprint: 5 mm is the curvature allowance.
+        self.assertGreaterEqual(min(pad_tops), LIFT_M - 1e-4)
+        self.assertLess(min(pad_tops) - LIFT_M, 0.005, "no stand carries the airframe")
+        self.assertGreater(max(pad_tops) - LIFT_M, 0.05, "a flat belly would not need a tall pad")
 
         # the supports must stay under the fuselage: nothing may sit under the wings,
         # otherwise the low-angle views the experiment depends on are blocked

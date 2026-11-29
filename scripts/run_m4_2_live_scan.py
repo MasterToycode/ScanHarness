@@ -347,6 +347,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", default=str(DEFAULT_CONFIG))
     parser.add_argument("--memory-root", default=None)
     parser.add_argument("--map-res", type=float, default=0.02)
+    # The voxel map is the planning volume: an object whose stand ring or wings
+    # fall outside it is invisible to A* and to the candidate provider.  Bounds
+    # are a workcell property (how big the room is), so they are a flag, not a
+    # constant baked for one object's size.
+    parser.add_argument("--map-bounds-lo-m", type=float, nargs=3, default=None)
+    parser.add_argument("--map-bounds-hi-m", type=float, nargs=3, default=None)
     parser.add_argument("--scene-usd", default=None)
     parser.add_argument("--gui", dest="gui", action="store_true", default=True)
     parser.add_argument("--headless", dest="gui", action="store_false")
@@ -923,6 +929,14 @@ def main() -> int:
                     "spawn_yaw_rad": math.radians(
                         float(args.spawn_yaw_deg) if args.spawn_yaw_deg is not None else 180.0
                     ),
+                }
+            ),
+            **(
+                {}
+                if args.map_bounds_lo_m is None or args.map_bounds_hi_m is None
+                else {
+                    "map_bounds_lo_m": tuple(float(v) for v in args.map_bounds_lo_m),
+                    "map_bounds_hi_m": tuple(float(v) for v in args.map_bounds_hi_m),
                 }
             ),
         )

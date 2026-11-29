@@ -89,7 +89,7 @@
 # R@2cm 0.4990（吸附后 +0.56 pp）—— 两臂同格敏感性列
 ```
 
-新增测试文件：`test_m5_gain_shell.py`(7)、`test_m5_safety_semantics.py`(9)、`test_m5_failure_memory.py`(20)、`test_m5_bridge_cooldown.py`(7)、`test_m5_candidate_generalisation.py`(9)、`test_m5_gate_semantics.py`(25)、`test_m5_vlm_io.py`(10)、`test_m5_eval_calibration.py`(18)、`test_m5_cloud_snapping.py`(5)。
+新增测试文件：`test_m5_gate_reachability.py`(10)、`test_m5_gain_shell.py`(7)、`test_m5_safety_semantics.py`(9)、`test_m5_failure_memory.py`(20)、`test_m5_bridge_cooldown.py`(7)、`test_m5_candidate_generalisation.py`(9)、`test_m5_gate_semantics.py`(25)、`test_m5_vlm_io.py`(10)、`test_m5_eval_calibration.py`(18)、`test_m5_cloud_snapping.py`(5)。
 
 ---
 
@@ -101,3 +101,67 @@
 4. **12 格主表**：protocol v2 + `git_commit` 戳 + 多种子。
 
 顺序建议 1 → 2 → 3 → 4：第 1 步决定论文叙事（几何 vs 语义的分工），第 2 步决定主表参数，第 3 步是最小真机风险，第 4 步才是正式实验。
+
+---
+
+## 7. 追加：第一次真实 DeepSeek episode 暴露的两个停止门缺陷（2026-11-29 晚，已修）
+
+### 7.1 这次 episode 是什么
+
+`runs/m5_v2/m5_H_deepseek_aircraft_full_p0_smoke2_20261129_200508`，H 臂（DeepSeek + harness）、物体 `aircraft_full`（1.6× 后 2.10×2.71×0.76 m）、`--max-steps 0`、`--max-api-calls 80`、wall 3000 s。
+
+| 项 | 数值 |
+|---|---|
+| 决策步 / 执行成功 | 58 / 52（全 `executed_ok`，0 连续失败） |
+| DeepSeek 调用 | 50 次，prompt 合计 1,432,642 token（中位 29,987/次） |
+| 点云召回 | **R@2cm 0.9571**、P@2cm 0.8262、F1 0.8869、R@1%L 0.9855、Chamfer-L1 10.99 mm |
+| 离线 GT 覆盖 | 95.8 %（12 万 GT 点最近云点 ≤2 cm） |
+| 终止 | `STOP_BUDGET`（wall clock 3000 s 耗尽）——不是完成 |
+
+即：**重建本身是好的，是门不肯说"够了"。**
+
+### 7.2 缺陷 C14：`high_value_unobserved_count` 把不可达盲区算成未完成
+
+两个产生点都要修，只修一个无效：
+
+- `agent_harness/generic_spatial.py:1200 _high_value_unobserved(rows, views)`：原来统计 (区域×方向) probe 数，且不问可达性；现改为用 `feasible=True` 视图的 `target_region_ids` 建可达集合，统计去重后的**区域数**，无可达证据时回退保守计数。
+- `agent_harness/scan_loop_v2.py:2326`：**这里才是发到门里的那个数**——原来直接 `sum(1 for row in unresolved if hypothesis != "unobserved_open")`，把上面那个函数的结论整个覆盖掉了。现改为同一套判定（未观测 ∧ 置信 ≥0.6 ∧ 属于可达集合），并新增 `metadata.high_value_unobserved_reachable_only` 记录当时用的是哪种语义。
+
+实测：该 episode 有 169 个未观测区域（`visible_from_open_direction` 98 个、`hidden_adjacent_surface` 71 个），34 个可行候选只够覆盖 13 个区域 → 修后计数 **169 → 0**；翼根阴影这类任何位姿都看不到的格子不再否决完成。
+
+### 7.3 缺陷 C15：饱和判定用的是未校准的预测增益
+
+`agent_harness/completion_gate_v2.py:1048 _candidate_stats`：原来拿 `predicted_surface_gain` 原始值与 `max_best_gain=40` 比；同一次 run 的校准账本已把该来源压到 **0.0356**、真实每步增量只有 6–23 体素 → 原始 236 永远超阈。
+
+修法（三处，缺一不可）：
+
+1. `agent_harness/scan_loop_v2.py::_apply_source_calibration` 不只重排，还把 `calibration_factor` 写进每个候选的 `metadata`（无 metadata 字段的候选保持原样，不伪造结构）。
+2. `agent_harness/world/snapshot.py::_candidate_row` 把该因子写成快照候选行的顶层字段 `calibration_factor`（此前行里没有 metadata，因子到不了门）。
+3. `_candidate_stats` 读顶层字段（回退 metadata），`promise = predicted_surface_gain × factor`。
+
+### 7.4 离线回放：修后这一跑会早停 16 步
+
+`_scratch/gate_replay_all.py`（只读，不跑仿真、不调 API）把两处修法应用到该 episode 的全部 72 个快照上重跑门：
+
+| 步 | 修前 | 修后 |
+|---|---|---|
+| 0–32 | INCOMPLETE | INCOMPLETE（`undone_surface_above_max` 0.432→0.268，地图确实没做完） |
+| 40 | INCOMPLETE | INCOMPLETE（`surface_growth_above_max:108`） |
+| **42** | INCOMPLETE（`best_gain_above_max:236`、`high_value:169`） | **STOP_SATURATED / allowed=True** |
+| 43–54 | INCOMPLETE | STOP_SATURATED |
+| 58 | STOP_BUDGET（wall clock） | —（42 就停了） |
+
+即同一份证据下，门在第 42 步就该允许终止，而不是烧到 3000 s 的 wall clock。
+
+### 7.5 这次修复的诚实边界
+
+- 回放里每步统一用 0.0356 这个因子（实际步内 0.0331–0.0356），且可达集合来自已存快照的候选行；**真正验证只能是下一次真实 episode**。
+- 步 55/57 仍出现 `awaiting_stable_rounds:1/2` 的抖动（诊断项 `cross_view_residual` 超阈把 COMPLETE 的稳定计数打回），未改——它不影响 42 步就该停的结论，但说明"稳定性"这一路还需要一次真机观察。
+- 门仍然只是**停止权威**，不是完整性证明：`strict_coverage_gate=true` 可一键回到硬判（三项覆盖率重新成为否决项）。
+
+### 7.6 测试与验证
+
+- 新增 `tests/test_m5_gate_reachability.py`（10 项）：不可达格子不计、无可行视图时保守回退、低置信不否决、已观测不计；校准因子乘算、metadata 回退、行内因子优先、无因子保持旧行为、不可行候选不计。
+- 既有 `tests/test_m3_2_2_snapshot.py` 的候选字段清单加 `calibration_factor`（真实新增字段，不是放宽断言）。
+- 全量：**Ran 1946 tests in 164.668s — OK**。
+

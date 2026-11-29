@@ -1244,6 +1244,12 @@ class SnapshotBuilder:
         total_gain = getattr(candidate, "predicted_total_gain", None)
         reason = getattr(candidate, "feasibility_reason", None)
         collision = getattr(candidate, "collision_status", None)
+        metadata = getattr(candidate, "metadata", None)
+        calibration_factor = (
+            _opt_float(metadata.get("calibration_factor"))
+            if isinstance(metadata, Mapping)
+            else None
+        )
         camera_pose = _pose(getattr(candidate, "camera_pose_world_optical", None))
         base_pose = _pose(getattr(candidate, "base_pose_world", None))
         target_point = _world_point(getattr(candidate, "target_point_world", None))
@@ -1261,6 +1267,11 @@ class SnapshotBuilder:
             "target_point_world": target_point,
             "target_region_ids": _str_list(getattr(candidate, "target_region_ids", None)),
             "predicted_surface_gain": _opt_int(surface_gain),
+            # M5 2026-11-29: the loop stamps the source's measured calibration
+            # factor onto the candidate.  Carry it here so the completion gate
+            # judges saturation on a *trusted* gain instead of the raw promise
+            # (predictions over-shoot by 5-250x on this stack).
+            "calibration_factor": calibration_factor,
             "predicted_new_surface_voxels": _opt_int(new_surface_gain),
             "predicted_free_unknown_gain": _opt_int(free_gain),
             "predicted_total_gain": _opt_float(total_gain),

@@ -89,6 +89,10 @@ CANDIDATE_KEYS = {
     "geometric_quality_prior",
     "quality_adjusted_gain",
     "map_version",
+    # 2026-11-29: the loop stamps the source's measured calibration factor onto
+    # each candidate; the gate judges saturation on the calibrated gain instead
+    # of the raw promise (see agent_harness/completion_gate_v2.py::_candidate_stats).
+    "calibration_factor",
 }
 
 

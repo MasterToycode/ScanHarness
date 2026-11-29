@@ -1033,6 +1033,17 @@ def _underside_unresolved(metadata: Mapping[str, Any],
 
 
 def _candidate_stats(snapshot: Mapping[str, Any]) -> tuple[float | None, float | None]:
+    """Feasible-candidate count and the best *trusted* surface gain.
+
+    The gain is the candidate's promise scaled by the source's measured
+    calibration factor when the row carries one.  An uncalibrated promise is
+    the number the old gate compared against ``max_best_gain``: predictions are
+    measured to over-shoot by 5-250x on this stack, so a raw 240-voxel promise
+    against a 40-voxel threshold kept the gate at ``INCOMPLETE`` while the map
+    was demonstrably finished (2026-11-29 aircraft smoke: best raw promise 236,
+    factor 0.035, realised 6-23 voxels/step).
+    """
+
     views = snapshot.get("candidate_views")
     raw = views.get("candidate_list") if isinstance(views, Mapping) else views
     if raw is None:
@@ -1043,9 +1054,23 @@ def _candidate_stats(snapshot: Mapping[str, Any]) -> tuple[float | None, float |
     flags = [item.get("feasible") for item in candidates]
     feasible = None if all(flag is None for flag in flags) else float(
         sum(1 for flag in flags if flag is True))
-    gains = [value for value in (
-        _number(item.get("predicted_surface_gain"))
-        for item in candidates if item.get("feasible") is True) if value is not None]
+
+    def promise(item: Mapping[str, Any]) -> float | None:
+        value = _number(item.get("predicted_surface_gain"))
+        if value is None:
+            value = _number(_mapping(item.get("expected_information_gain")).get("surface_voxels"))
+        if value is None:
+            return None
+        factor = _number(item.get("calibration_factor"))
+        if factor is None:
+            factor = _number(_mapping(item.get("metadata")).get("calibration_factor"))
+        return value if factor is None else value * factor
+
+    gains = [
+        value
+        for value in (promise(item) for item in candidates if item.get("feasible") is True)
+        if value is not None
+    ]
     return feasible, (max(gains) if gains else None)
 
 

@@ -331,6 +331,13 @@ class CandidateGenerationConfig:
     workspace_center_m: tuple[float, float, float] = (0.0, 0.0, 0.30)
     base_ring_min_m: float = 1.15
     base_ring_max_m: float = 1.45
+    #: Least XY separation between a camera pose and the chassis that carries it.
+    #: The ring is a *lower* bound relative to the camera, not an absolute radius:
+    #: when this exceeds ``base_ring_max_m`` the ring grows, because a chassis
+    #: between the camera and its target is physically impossible to execute.
+    #: 0.60 m clears the safety filter's own base footprint (0.30 m + 0.12 m) with
+    #: margin for the camera's lateral offset.
+    base_camera_clearance_m: float = 0.60
     #: Minimum XY clearance between a candidate chassis and any observed SURFACE
     #: point.  A stand closer than this is pushed radially away from the nearest
     #: surface point, then re-clamped to the safe ring; if the ring wins and the
@@ -1457,16 +1464,23 @@ class GlobalCandidateProvider:
                         if stand_center_xy is not None
                         else np.asarray(cfg.workspace_center_m, dtype=np.float64)[:2]
                     )
-                    # Snap the stand onto the M2-B4 safe ring.  Unsafe stands away
-                    # from the ring are what made the base tip during driving
-                    # (base_tilt_exceeded).  The radii are observer properties:
-                    # camera work distance plus chassis back-off.
+                    # Snap the stand onto a safe ring around the observed object.
+                    # The ring has two jobs that used to be one constant: it keeps a
+                    # chassis out of the object, and it keeps the chassis *behind*
+                    # the camera.  A fixed ring only does the first once the object
+                    # is smaller than the ring.  On the 1.7 m-span aircraft the
+                    # 1.45 m clamp pulled every stand in front of its own camera and
+                    # the safety filter rejected all three plans at execution time.
+                    eye_radius = float(np.linalg.norm(eye[:2] - center))
+                    ring_min = max(
+                        float(cfg.base_ring_min_m),
+                        eye_radius + float(cfg.base_camera_clearance_m),
+                    )
+                    ring_max = max(float(cfg.base_ring_max_m), ring_min)
                     radial = np.asarray(base_xy, dtype=np.float64) - center
                     radius = float(np.linalg.norm(radial))
                     if radius > 1e-6:
-                        clamped = float(
-                            np.clip(radius, cfg.base_ring_min_m, cfg.base_ring_max_m)
-                        )
+                        clamped = float(np.clip(radius, ring_min, ring_max))
                         base_xy = center + radial / radius * clamped
                     # Keep the chassis out of the observed object, then restore
                     # the safe ring -- in that order, as the ring is the driving
@@ -1481,8 +1495,8 @@ class GlobalCandidateProvider:
                         center,
                         surface_xy,
                         float(cfg.base_min_object_clearance_m),
-                        float(cfg.base_ring_min_m),
-                        float(cfg.base_ring_max_m),
+                        ring_min,
+                        ring_max,
                     )
                     yaw = math.atan2(point[1] - base_xy[1], point[0] - base_xy[0])
                     base = _yaw_transform(float(base_xy[0]), float(base_xy[1]), yaw, float(cfg.base_z_m))

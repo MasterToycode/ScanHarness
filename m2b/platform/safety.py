@@ -141,6 +141,32 @@ class ViewSafetyResult:
         }
 
 
+def camera_inside_base(
+    eye_world: np.ndarray | tuple[float, float, float],
+    base_pose: "Transform | None",
+    *,
+    base_radius_m: float = 0.30,
+    clearance_m: float = 0.12,
+    base_height_m: float = 0.45,
+) -> bool:
+    """True when the camera would sit inside the chassis footprint.
+
+    One rule, two callers: the execution-time safety filter (``validate_camera``)
+    and the planner's own feasibility check.  When only the filter knows it, the
+    planner reports ``feasible=True`` for a pose that the simulator then rejects,
+    and the episode burns its failure budget on poses that were never legal.
+    """
+
+    if base_pose is None:
+        return False
+    eye = np.asarray(eye_world, dtype=np.float64).reshape(3)
+    translation = np.asarray(base_pose.translation, dtype=np.float64).reshape(3)
+    if abs(float(eye[2] - translation[2])) > float(base_height_m):
+        return False
+    distance = float(np.linalg.norm(eye[:2] - translation[:2]))
+    return distance < float(base_radius_m) + float(clearance_m)
+
+
 def _flat_indices(grid: "VoxelMap", points: np.ndarray) -> np.ndarray:
     """Flat voxel index per world point, ``-1`` when the point is outside."""
 
@@ -224,10 +250,12 @@ class ViewSafetyValidator:
                 )
 
         if base_pose is not None:
-            base_xy = np.asarray(base_pose.translation, dtype=np.float64)[:2]
-            if (
-                abs(float(eye[2] - base_pose.translation[2])) <= cfg.base_height_m
-                and float(np.linalg.norm(eye[:2] - base_xy)) < cfg.base_radius_m + cfg.clearance_m
+            if camera_inside_base(
+                eye,
+                base_pose,
+                base_radius_m=cfg.base_radius_m,
+                clearance_m=cfg.clearance_m,
+                base_height_m=cfg.base_height_m,
             ):
                 return ViewSafetyResult(
                     False, "camera_inside_base", None, work_distance, True, detail

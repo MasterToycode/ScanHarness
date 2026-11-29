@@ -39,10 +39,11 @@ OUT = ROOT / "assets" / "aircraft_full" / "aircraft_full_scene.usd"
 #: objects are compared against each other, so they must sit at the same working height.
 LIFT_M = 0.45
 
-#: Stand stations along the fuselage (metres, X, local mesh frame).  Nose and aft
+#: Stand stations along the fuselage, as a fraction of the half length.  Nose and aft
 #: fuselage: the belly between them stays clear for the low-angle views, and neither stand
-#: is under a wing or a propeller disc.
-STAND_STATIONS_X = (0.52, -0.36)
+#: is under a wing or a propeller disc.  Fractions, not metres, so rescaling the asset does
+#: not silently move a stand under a wing.
+STAND_STATIONS_FRAC_X = (0.794, -0.550)
 
 #: Footprint used to find the local underside at a station: the pad must touch the lowest
 #: skin it covers, not the fuselage centre line (which is higher on a rounded belly).
@@ -141,10 +142,12 @@ def main() -> None:
     UsdGeom.Xform.Define(stage, "/World/Target")
     UsdGeom.Xform.Define(stage, "/World/SupportStands")
 
-    for index, x in enumerate(STAND_STATIONS_X):
+    half_length = max(x for x, _y, _z in points)
+    for index, frac in enumerate(STAND_STATIONS_FRAC_X):
+        x = frac * half_length
         pad_top = LIFT_M + _underside_z(points, x)
         _stand(stage, "Stand_Nose" if index == 0 else "Stand_Aft", x, pad_top)
-        print(f"stand {index}: x={x:+.2f} m  pad top z={pad_top:.3f} m")
+        print(f"stand {index}: x={x:+.3f} m  pad top z={pad_top:.3f} m")
 
     _mesh(stage, "/Target/Aircraft", points, faces, translate_z=LIFT_M)
 

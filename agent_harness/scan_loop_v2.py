@@ -1725,6 +1725,27 @@ class AgentScanLoopV2:
     #: direction and still count as that view being reachable.
     _REACHABLE_CONE_COS = 0.8191520442889918
 
+    def _reachable_region_ids_for_gate(self) -> set[str]:
+        """Cells at least one *feasible* candidate can actually look at.
+
+        Empty means "no reachability evidence", and callers must then keep the
+        conservative behaviour (every unresolved cell counts).  Never derived
+        from GT: the source is the motion layer's verdict on the current pool.
+        """
+
+        pool = getattr(self, "_last_pool_for_history", None)
+        if pool is None:
+            return set()
+        try:
+            feasible = tuple(getattr(pool, "feasible", ()) or ())
+        except Exception:  # noqa: BLE001
+            return set()
+        reachable: set[str] = set()
+        for candidate in feasible:
+            for region_id in getattr(candidate, "target_region_ids", ()) or ():
+                reachable.add(str(region_id))
+        return reachable
+
     def _reachable_direction_ids(self, frame: Any, views: Sequence[Any]) -> set[str]:
         """Directions the motion layer has actually shown to be reachable.
 
@@ -2066,8 +2087,33 @@ class AgentScanLoopV2:
             }
             for row in rows
         }
+        # Stamp the factor onto each candidate.  Re-ranking alone leaves the raw
+        # promise as the only number downstream sees, so the completion gate
+        # compared an uncalibrated 240 against a 40 threshold while the source's
+        # measured factor was 0.035.  Metadata travels into the snapshot, which
+        # is where the gate reads it.  Candidates without a metadata field keep
+        # their shape (the ranking still uses the factor from the row above).
+        def _stamped(candidate: Any, factor: float, demoted: bool) -> Any:
+            metadata = getattr(candidate, "metadata", None)
+            if metadata is None:
+                return candidate
+            try:
+                return replace(
+                    candidate,
+                    metadata={
+                        **dict(metadata or {}),
+                        "calibration_factor": factor,
+                        "calibration_demoted": demoted,
+                    },
+                )
+            except TypeError:  # not a dataclass field
+                return candidate
+
+        stamped = tuple(
+            _stamped(row["candidate"], row["factor"], row["demoted"]) for row in rows
+        )
         reordered = tuple(row["candidate"] for row in rows)
-        if reordered == candidates:
+        if reordered == candidates and stamped == candidates:
             return pool
         self._log(
             "[m5] gain calibration re-ranked pool: "
@@ -2077,7 +2123,7 @@ class AgentScanLoopV2:
                 for row in rows[:4]
             )
         )
-        return replace(pool, candidates=reordered)
+        return replace(pool, candidates=stamped)
 
     def _record_gain_calibration(
         self,
@@ -2307,11 +2353,22 @@ class AgentScanLoopV2:
             meta["region_coverage_fraction"] = (
                 len(observed) / float(eligible_total) if eligible_total else None
             )
+            # A cell no reachable pose can see is a blind spot, not unfinished
+            # work.  On the 2026-11-29 aircraft run this counter sat at 146-169
+            # (wing-root shadows) and held the gate at INCOMPLETE while 95.8 %
+            # of the GT surface was already covered.
+            reachable_regions = self._reachable_region_ids_for_gate()
             meta["high_value_unobserved_count"] = sum(
                 1
                 for row in unresolved
                 if str(row.get("structural_hypothesis") or "") != "unobserved_open"
+                and float(row.get("hypothesis_confidence", 0.0) or 0.0) >= 0.6
+                and (
+                    not reachable_regions
+                    or str(row.get("region_id")) in reachable_regions
+                )
             )
+            meta["high_value_unobserved_reachable_only"] = bool(reachable_regions)
             meta["structural_hypotheses"] = [
                 {
                     "hypothesis_id": str(row.get("region_id")),
