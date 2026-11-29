@@ -1,0 +1,1814 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://embodied_ai.local/schemas/m4_3_2/global_assessment.schema.json",
+  "title": "M4-3.2 GlobalAssessment",
+  "description": "Agent 的全局空间认知输入。所有字段必须能追溯到现有生产者；不得包含 GT / accuracy / 真实重建误差。null 表示未知或不可用，禁止用 0 冒充未知。v2：版本语义分离（地图内容 / 证据状态 / 候选池签名）、引用闭包、候选几何与 prompt 展示冻结。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "document_version",
+    "metadata",
+    "versions",
+    "version_policy",
+    "robot",
+    "spatial",
+    "observation_adequacy",
+    "geometric_consistency",
+    "candidate_pool",
+    "reference_set",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "m4-3.2.ga.3"
+    },
+    "document_version": {
+      "const": "FROZEN"
+    },
+    "metadata": {
+      "$ref": "#/$defs/metadata"
+    },
+    "versions": {
+      "$ref": "#/$defs/versions"
+    },
+    "version_policy": {
+      "$ref": "#/$defs/version_policy"
+    },
+    "robot": {
+      "$ref": "#/$defs/robot"
+    },
+    "spatial": {
+      "$ref": "#/$defs/spatial"
+    },
+    "observation_adequacy": {
+      "$ref": "#/$defs/observation_adequacy"
+    },
+    "geometric_consistency": {
+      "$ref": "#/$defs/geometric_consistency"
+    },
+    "candidate_pool": {
+      "$ref": "#/$defs/candidate_pool"
+    },
+    "reference_set": {
+      "$ref": "#/$defs/reference_set"
+    },
+    "provenance": {
+      "$ref": "#/$defs/document_provenance"
+    }
+  },
+  "$defs": {
+    "availability": {
+      "type": "string",
+      "enum": [
+        "AVAILABLE",
+        "DEGRADED",
+        "UNKNOWN",
+        "UNAVAILABLE",
+        "STALE",
+        "UNMAPPED"
+      ],
+      "description": "AVAILABLE=真实可用; DEGRADED=可用但降级; UNKNOWN=缺值/未测; UNAVAILABLE=当前系统不产生; STALE=过期; UNMAPPED=空间关系未建立（≠没有关系）"
+    },
+    "unit": {
+      "type": "string",
+      "enum": [
+        "m",
+        "m2",
+        "m3",
+        "voxel",
+        "voxel_equivalent",
+        "ratio",
+        "count",
+        "rad",
+        "s",
+        "dimensionless"
+      ]
+    },
+    "id_scope": {
+      "type": "string",
+      "enum": [
+        "WORLD_GRID",
+        "STRUCTURE_NAME",
+        "PER_CALL",
+        "EPISODE_LOCAL"
+      ],
+      "description": "WORLD_GRID=世界网格坐标名(可跨episode指同格); STRUCTURE_NAME=结构名(bbox为episode局部); PER_CALL=每次生成; EPISODE_LOCAL=仅episode内有效"
+    },
+    "vec3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    },
+    "unit_vec3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      },
+      "description": "单位向量；示例值应按约 1e-6 归一化"
+    },
+    "matrix4": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "array",
+        "minItems": 4,
+        "maxItems": 4,
+        "items": {
+          "type": "number"
+        }
+      }
+    },
+    "pose4": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_frame",
+        "to_frame",
+        "units",
+        "matrix_4x4"
+      ],
+      "properties": {
+        "from_frame": {
+          "type": "string"
+        },
+        "to_frame": {
+          "type": "string"
+        },
+        "units": {
+          "const": "m"
+        },
+        "matrix_4x4": {
+          "$ref": "#/$defs/matrix4"
+        }
+      }
+    },
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "unit",
+        "availability",
+        "calibrated"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unit": {
+          "$ref": "#/$defs/unit"
+        },
+        "availability": {
+          "$ref": "#/$defs/availability"
+        },
+        "calibrated": {
+          "type": "boolean",
+          "description": "必须为 false 直到有实验标定；false 表示不得当精度/准确率使用"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "version_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "availability",
+        "semantics",
+        "detection"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "availability": {
+          "$ref": "#/$defs/availability"
+        },
+        "semantics": {
+          "type": "string",
+          "enum": [
+            "ACCEPTED_OBSERVATION_COUNT",
+            "CONTENT_VERSION",
+            "EVIDENCE_STATE_VERSION",
+            "POOL_SIGNATURE_VERSION",
+            "CALL_COUNT",
+            "NOT_DEFINED",
+            "LEGACY_COUNT_SIGNATURE"
+          ]
+        },
+        "detection": {
+          "type": "string",
+          "enum": [
+            "INCREMENTAL_VOXEL_DIFF",
+            "CONTENT_HASH",
+            "COUNTER",
+            "NONE",
+            "INCREMENTAL_EVIDENCE_DIFF"
+          ],
+          "description": "在线递增机制；INCREMENTAL_VOXEL_DIFF=逐体素内容差异（字段必须是真实数组 state/dirs/done），INCREMENTAL_EVIDENCE_DIFF=逐 patch 证据状态差异，CONTENT_HASH 仅用于候选池签名/检查点完整性，COUNTER=计数或计数签名，NONE=未定义"
+        },
+        "included_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "参与变化检测的真实字段名。内容版本只能是 state/dirs/done 的子集；LEGACY_COUNT_SIGNATURE 写计数器名（n_surface/n_done/n_free/n_frames）"
+        },
+        "excluded_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "明确排除、不引起版本变化的字段。内容版本必须把四个计数器列入 excluded；LEGACY_COUNT_SIGNATURE 必须把 state/dirs/done 列入 excluded"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "episode_id",
+        "episode_step",
+        "observation_count",
+        "snapshot_id"
+      ],
+      "properties": {
+        "assessment_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "GA id 由 harness 铸造，当前未实现；示例为合成值。id_scope=PER_CALL"
+        },
+        "snapshot_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "本 GA 对应的快照 id；当前 snapshot_id 只含 step+map_version，EXPAND 二次 build 会撞名（Batch 2 P-02）"
+        },
+        "episode_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "episode_step": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "generated_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "仅在有真实来源时填 ISO-8601；当前无生产者，示例为 null"
+        },
+        "decision_mode": {
+          "type": "string",
+          "enum": [
+            "MOCK",
+            "REAL_VLM",
+            "LEGACY_GREEDY"
+          ]
+        }
+      }
+    },
+    "versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "map_version",
+        "map_content_version",
+        "env_version",
+        "env_content_version",
+        "state_version",
+        "evidence_version",
+        "candidate_pool_version"
+      ],
+      "properties": {
+        "map_version": {
+          "$ref": "#/$defs/version_entry"
+        },
+        "map_content_version": {
+          "$ref": "#/$defs/version_entry"
+        },
+        "env_version": {
+          "$ref": "#/$defs/version_entry"
+        },
+        "env_content_version": {
+          "$ref": "#/$defs/version_entry"
+        },
+        "state_version": {
+          "$ref": "#/$defs/version_entry"
+        },
+        "evidence_version": {
+          "$ref": "#/$defs/version_entry"
+        },
+        "candidate_pool_version": {
+          "$ref": "#/$defs/version_entry"
+        }
+      }
+    },
+    "version_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "online_increment",
+        "content_hash_role",
+        "evidence_independent_of_map_content",
+        "observation_count_role"
+      ],
+      "properties": {
+        "online_increment": {
+          "const": "INCREMENTAL_VOXEL_DIFF"
+        },
+        "content_hash_role": {
+          "const": "CHECKPOINT_INTEGRITY_ONLY",
+          "description": "内容哈希用于检查点/整图完整性校验，不作为在线版本递增依据"
+        },
+        "evidence_independent_of_map_content": {
+          "const": true,
+          "description": "证据状态变化与地图内容变化是两件事，不得用一个版本号混表"
+        },
+        "observation_count_role": {
+          "const": "ACCEPTED_OBSERVATIONS"
+        }
+      }
+    },
+    "freshness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "method"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "FRESH",
+            "STALE",
+            "UNKNOWN"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "VERSION_EQUALITY_ONLY",
+            "NONE"
+          ],
+          "description": "现有实现只有版本相等比较，无法检测时间性过期；STALE 目前不可由代码产生"
+        },
+        "age_steps": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "stale_reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "robot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "availability",
+        "source",
+        "freshness",
+        "unavailable_fields"
+      ],
+      "properties": {
+        "availability": {
+          "$ref": "#/$defs/availability"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "ISAAC_FK",
+            "SIM_GROUND_TRUTH_DIAGNOSTIC_ONLY",
+            "UNKNOWN"
+          ]
+        },
+        "state_version": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "base_pose_world": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "position_m",
+            "yaw_rad"
+          ],
+          "properties": {
+            "position_m": {
+              "$ref": "#/$defs/vec3"
+            },
+            "yaw_rad": {
+              "type": "number"
+            }
+          }
+        },
+        "arm_joint_positions_rad": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number"
+          }
+        },
+        "end_effector_pose_world_from_tool": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/pose4"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "camera_pose_world_from_optical": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/pose4"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "commanded_camera_pose_world_from_optical": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/pose4"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "当前产线恒 null（loop 不传 commanded_pose）"
+        },
+        "observation_valid": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "depth_valid_ratio": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "execution_status": {
+          "type": "string",
+          "enum": [
+            "OK",
+            "FAILED",
+            "INVALID_OBSERVATION",
+            "TIMEOUT",
+            "UNKNOWN",
+            "UNAVAILABLE"
+          ]
+        },
+        "last_execution": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "attempt",
+            "execution_id",
+            "status"
+          ],
+          "properties": {
+            "attempt": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "execution_id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "OK",
+                "FAILED",
+                "INVALID_OBSERVATION",
+                "TIMEOUT"
+              ]
+            },
+            "failure_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "pose_uncertainty_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "freshness": {
+          "$ref": "#/$defs/freshness"
+        },
+        "unavailable_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "逐字段说明哪些 robot 字段当前不可用（不得静默省略）"
+        }
+      }
+    },
+    "patch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "patch_id",
+        "id_scope",
+        "status"
+      ],
+      "properties": {
+        "patch_id": {
+          "type": "string"
+        },
+        "id_scope": {
+          "const": "WORLD_GRID"
+        },
+        "centroid_world_m": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vec3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "voxel_count": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "area_estimate_m2": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "normal_world": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/unit_vec3"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "<3 体素时无 PCA 法向，必须 null"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "UNKNOWN",
+            "UNSEEN",
+            "PARTIAL",
+            "DONE"
+          ]
+        },
+        "undone_fraction": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "completeness_score": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "reliability_score": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "surface_gain_potential": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "region": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "region_id",
+        "id_scope",
+        "bounds_lo_m",
+        "bounds_hi_m",
+        "bounds_scope",
+        "status"
+      ],
+      "properties": {
+        "region_id": {
+          "type": "string"
+        },
+        "id_scope": {
+          "const": "STRUCTURE_NAME"
+        },
+        "bounds_lo_m": {
+          "$ref": "#/$defs/vec3"
+        },
+        "bounds_hi_m": {
+          "$ref": "#/$defs/vec3"
+        },
+        "bounds_scope": {
+          "const": "EPISODE_LOCAL"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "UNKNOWN",
+            "UNSEEN",
+            "PARTIAL",
+            "DONE"
+          ]
+        },
+        "observed_surface_count": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "done_surface_count": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "frontier_voxel_count": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "angular_diversity": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observation_count": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "first_observed_step": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "last_observed_step": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "coverage": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "priority": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "priority_is_heuristic": {
+          "const": true
+        },
+        "confidence": {
+          "type": "null",
+          "description": "区域级置信度当前不存在；禁止编造"
+        }
+      }
+    },
+    "region_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "region_id",
+        "status",
+        "coverage"
+      ],
+      "properties": {
+        "region_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "UNKNOWN",
+            "UNSEEN",
+            "PARTIAL",
+            "DONE"
+          ]
+        },
+        "coverage": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "frontier_voxel_count": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "frontier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frontier_id",
+        "kind",
+        "count",
+        "provenance"
+      ],
+      "properties": {
+        "frontier_id": {
+          "type": "string"
+        },
+        "id_scope": {
+          "const": "WORLD_GRID"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "SURFACE",
+            "FREE_UNKNOWN"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "centroid_world_m": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vec3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mean_undone_fraction": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "free_unknown 前沿恒 null"
+        },
+        "provenance": {
+          "type": "string",
+          "enum": [
+            "EVIDENCE_BINS",
+            "CANDIDATE_SEEDS"
+          ]
+        }
+      }
+    },
+    "spatial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grids",
+        "patches",
+        "regions",
+        "region_index",
+        "frontiers",
+        "relationships",
+        "totals"
+      ],
+      "properties": {
+        "grids": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "patch_grid",
+            "frontier_bin_grid",
+            "region_partition"
+          ],
+          "properties": {
+            "patch_grid": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "res_m",
+                "lo_m",
+                "dims"
+              ],
+              "properties": {
+                "res_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "lo_m": {
+                  "$ref": "#/$defs/vec3"
+                },
+                "dims": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            },
+            "frontier_bin_grid": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "res_m",
+                "origin"
+              ],
+              "properties": {
+                "res_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "origin": {
+                  "const": "WORLD_ORIGIN"
+                }
+              }
+            },
+            "region_partition": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "bounds_scope",
+                "region_count"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "FUSELAGE_BANDS",
+                    "GENERIC_GRID"
+                  ]
+                },
+                "bands": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "sectors": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "bounds_lo_m": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/vec3"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "bounds_hi_m": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/vec3"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "bounds_scope": {
+                  "const": "EPISODE_LOCAL"
+                },
+                "region_count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "patches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/patch"
+          }
+        },
+        "patch_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "patches_truncated": {
+          "type": "boolean"
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/region"
+          }
+        },
+        "region_index": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/region_summary"
+          },
+          "description": "全部 Region 的紧凑摘要（当前 48 个），不受 Top-K 截断；详细对象见 regions（Top-K）"
+        },
+        "region_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "regions_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observed_regions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unknown_regions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "regions_truncated": {
+          "type": "boolean"
+        },
+        "frontiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/frontier"
+          }
+        },
+        "frontier_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "frontiers_truncated": {
+          "type": "boolean"
+        },
+        "relationships": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "patch_to_region",
+            "patch_to_region_derivation",
+            "region_to_frontier",
+            "region_lineage",
+            "frontier_patch_ids"
+          ],
+          "properties": {
+            "patch_to_region": {
+              "const": "UNMAPPED"
+            },
+            "patch_to_region_derivation": {
+              "type": "string",
+              "enum": [
+                "NONE",
+                "AABB_FIRST_HIT_DERIVED"
+              ],
+              "description": "仅有 global_planner/compiler.py 的 AABB 事后反查；不是存储映射"
+            },
+            "region_to_frontier": {
+              "const": "UNMAPPED"
+            },
+            "region_lineage": {
+              "const": "NONE"
+            },
+            "frontier_patch_ids": {
+              "type": "string",
+              "enum": [
+                "EVIDENCE_ONLY",
+                "NOT_IMPLEMENTED_IN_SNAPSHOT"
+              ]
+            }
+          }
+        },
+        "totals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "surface_voxels",
+            "done_voxels",
+            "free_voxels",
+            "frontier_voxels",
+            "est_coverage"
+          ],
+          "properties": {
+            "surface_voxels": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "done_voxels": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "free_voxels": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "frontier_voxels": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "unknown_surface_voxels": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "est_coverage": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/metric"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "proxy：已发现表面的方向覆盖比，分母随发现增长；不得称为重建精度"
+            },
+            "res_m": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "accumulated_points": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "observation_adequacy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "coverage",
+        "directional_coverage",
+        "observation_counts",
+        "depth_validity",
+        "boundary_fraction",
+        "frontier_distribution",
+        "denominators"
+      ],
+      "properties": {
+        "coverage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/metric"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "directional_coverage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mean",
+            "min",
+            "patches_below_threshold",
+            "threshold"
+          ],
+          "properties": {
+            "mean": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "min": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "patches_below_threshold": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "threshold": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        },
+        "observation_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "median",
+            "max",
+            "patches_never_observed"
+          ],
+          "properties": {
+            "median": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "max": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "patches_never_observed": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "depth_validity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "median",
+            "min"
+          ],
+          "properties": {
+            "median": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "min": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "boundary_fraction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/metric"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "frontier_distribution": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "surface_frontiers",
+            "free_unknown_frontiers"
+          ],
+          "properties": {
+            "surface_frontiers": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "free_unknown_frontiers": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "max_frontier_voxels_per_patch": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "denominators": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "coverage_denominator",
+            "growth_behavior"
+          ],
+          "properties": {
+            "coverage_denominator": {
+              "type": "string",
+              "enum": [
+                "DISCOVERED_SURFACE_DIRECTIONS",
+                "TOTAL_SURFACE_VOXELS",
+                "FIXED_26_DIRECTIONS"
+              ]
+            },
+            "growth_behavior": {
+              "type": "string",
+              "enum": [
+                "GROWS_WITH_DISCOVERY",
+                "FIXED"
+              ],
+              "description": "分母随发现增长时，跨轮比较 coverage 无意义"
+            }
+          }
+        },
+        "overall": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "INSUFFICIENT_EVIDENCE",
+                "PARTIAL",
+                "SUFFICIENT_BY_POLICY"
+              ]
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "geometric_consistency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cross_view_residual",
+        "reliability_state_counts",
+        "reliability_calibrated",
+        "independent_geometric_validation"
+      ],
+      "properties": {
+        "cross_view_residual": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/metric"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reliability_state_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "SUPPORTED",
+            "PROVISIONAL",
+            "INCONSISTENT",
+            "STALE",
+            "UNKNOWN"
+          ],
+          "properties": {
+            "SUPPORTED": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "PROVISIONAL": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "INCONSISTENT": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "STALE": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "UNKNOWN": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "observation_conflicts": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reliability_calibrated": {
+          "const": false,
+          "description": "M3-2 reliability 从未 GT 校准（Spearman −0.18），不得当完成门或精度"
+        },
+        "independent_geometric_validation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "note"
+          ],
+          "properties": {
+            "status": {
+              "const": "NOT_IMPLEMENTED"
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate_id",
+        "id_scope",
+        "source",
+        "target_patch_ids",
+        "target_frontier_ids",
+        "target_region_binding",
+        "geometry",
+        "predicted",
+        "feasibility"
+      ],
+      "properties": {
+        "candidate_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id_scope": {
+          "const": "PER_CALL"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "reliability_review",
+            "under_sampled_fill",
+            "direction_gap",
+            "frontier_expand",
+            "fallback_scan",
+            "legacy_pool"
+          ]
+        },
+        "target_patch_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "target_frontier_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "target_region_binding": {
+          "const": "UNMAPPED",
+          "description": "候选→region 绑定当前恒空；不得输出 [] 冒充'无区域关联'"
+        },
+        "target_region_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 0,
+          "description": "恒为空数组，仅作占位；语义以 target_region_binding=UNMAPPED 为准"
+        },
+        "geometry": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "camera_pose_world_from_optical",
+            "camera_position_world_m",
+            "camera_forward_world",
+            "target_point_world_m",
+            "view_direction_world"
+          ],
+          "properties": {
+            "camera_pose_world_from_optical": {
+              "$ref": "#/$defs/pose4"
+            },
+            "camera_position_world_m": {
+              "$ref": "#/$defs/vec3"
+            },
+            "camera_forward_world": {
+              "$ref": "#/$defs/unit_vec3",
+              "description": "由 4x4 旋转的第 3 列导出（optical +Z）；DERIVED"
+            },
+            "target_point_world_m": {
+              "$ref": "#/$defs/vec3",
+              "description": "候选注视点（世界系 m），不是目标区域"
+            },
+            "view_direction_world": {
+              "$ref": "#/$defs/unit_vec3",
+              "description": "normalize(target_point - camera_position)；DERIVED"
+            }
+          }
+        },
+        "predicted": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "surface_gain",
+            "free_unknown_gain",
+            "total_gain"
+          ],
+          "properties": {
+            "surface_gain": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "free_unknown_gain": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "total_gain": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        },
+        "quality_adjusted_gain": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "availability",
+            "derivation"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "availability": {
+              "$ref": "#/$defs/availability"
+            },
+            "derivation": {
+              "const": "TOTAL_GAIN_TIMES_QUALITY_PRIOR"
+            }
+          }
+        },
+        "geometric_quality_prior": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "standoff_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "motion_cost_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "feasibility": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "reason"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "FEASIBLE",
+                "INFEASIBLE",
+                "UNCHECKED"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "candidate_pool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate_count",
+        "candidates_truncated",
+        "region_binding",
+        "prompt_rendering",
+        "candidates"
+      ],
+      "properties": {
+        "candidate_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "candidates_truncated": {
+          "type": "boolean"
+        },
+        "region_binding": {
+          "const": "UNMAPPED"
+        },
+        "prompt_rendering": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "vectors",
+            "matrix",
+            "decimals",
+            "units"
+          ],
+          "properties": {
+            "vectors": {
+              "const": "POSITION_FORWARD_TARGET_VIEW_DIRECTION",
+              "description": "VLM prompt 里以 3 向量紧凑展示：位置 / 相机前向量 / 观察目标点 / 观察方向"
+            },
+            "matrix": {
+              "const": "GA_ONLY_UNTIL_POSE_TOOL",
+              "description": "4×4 规范位姿保留在 GA；prompt 暂不发，等只读位姿工具落地后再开放"
+            },
+            "decimals": {
+              "const": 4
+            },
+            "units": {
+              "const": "m"
+            }
+          }
+        },
+        "candidates": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "$ref": "#/$defs/candidate"
+          }
+        }
+      }
+    },
+    "reference_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshot_id",
+        "candidate_pool_version",
+        "candidate_ids",
+        "resolvable_patch_ids",
+        "resolvable_region_ids",
+        "resolvable_frontier_ids",
+        "closure_status",
+        "truncated_but_closed"
+      ],
+      "properties": {
+        "snapshot_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "candidate_pool_version": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "candidate_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "resolvable_patch_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "resolvable_region_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "resolvable_frontier_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "closure_status": {
+          "type": "string",
+          "enum": [
+            "CLOSED",
+            "BROKEN"
+          ],
+          "description": "CLOSED=所有被引用的 patch/region/frontier/candidate 都能在本集合内解析"
+        },
+        "truncated_but_closed": {
+          "type": "boolean",
+          "description": "摘要被 Top-K 截断时仍必须为 true，且所有被引用对象仍在 resolvable_* 中（截断不得破坏引用完整性）"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "document_provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject",
+        "producers",
+        "data_versions",
+        "synthetic",
+        "isolation_verified",
+        "accuracy_claims"
+      ],
+      "properties": {
+        "subject": {
+          "const": "GLOBAL_ASSESSMENT"
+        },
+        "producers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "data_versions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "map_version",
+            "env_version",
+            "state_version",
+            "evidence_version"
+          ],
+          "properties": {
+            "map_version": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "env_version": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "state_version": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "evidence_version": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "synthetic": {
+          "type": "boolean",
+          "description": "示例必须为 true；Isaac 真实数据为 false"
+        },
+        "isolation_verified": {
+          "const": true
+        },
+        "accuracy_claims": {
+          "const": false
+        }
+      }
+    }
+  }
+}

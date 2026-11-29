@@ -1,0 +1,52 @@
+{
+  "schema_version": "m4-3.2.gpi.3",
+  "document_version": "FROZEN",
+  "intent_id": "gpi_ep_m432_b1_synth_0001_s015_bad_region",
+  "episode_id": "ep_m432_b1_synth_0001",
+  "episode_step": 15,
+  "intent_type": "REQUEST_EVIDENCE",
+  "rationale": "机身尾段未被观测，申请一次区域证据查询。",
+  "evidence_refs": [
+    {
+      "ref_type": "REGION",
+      "ref_id": "region_fuselage_b99_s99",
+      "id_scope": "STRUCTURE_NAME",
+      "note": "GA 中不存在的 region",
+      "episode_id": "ep_m432_b1_synth_0001"
+    }
+  ],
+  "payload": {
+    "candidate_id": null,
+    "evidence_gap": {
+      "kind": "UNOBSERVED_REGION",
+      "description": "region_fuselage_b99_s99 未观测",
+      "region_ids": [
+        "region_fuselage_b99_s99"
+      ],
+      "patch_ids": []
+    },
+    "requested_tool": "get_region_evidence"
+  },
+  "reference_closure": {
+    "snapshot_id": "snap_ep_m432_b1_synth_0001_s015_map0007",
+    "candidate_pool_version": 3,
+    "candidate_ids": [],
+    "closure_status": "CLOSED"
+  },
+  "compilation": {
+    "compile_status": "DEFERRED",
+    "action_type": null,
+    "compile_reason": "REQUEST_EVIDENCE 先读取区证据，不改动作；编译器暂无对应五动作映射",
+    "decision_id": null,
+    "deferred_fields": [
+      "payload.requested_tool"
+    ]
+  },
+  "provenance": {
+    "subject": "GLOBAL_PLANNING_INTENT",
+    "producer": "MOCK_AGENT",
+    "synthetic": true,
+    "control_fields_present": false,
+    "model": null
+  }
+}

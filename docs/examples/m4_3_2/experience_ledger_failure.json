@@ -1,0 +1,84 @@
+{
+  "schema_version": "m4-3.2.el.3",
+  "document_version": "FROZEN",
+  "episode_id": "ep_m432_b1_synth_0001",
+  "ledger_status": "OPEN",
+  "entries": [
+    {
+      "execution_id": "exe_ep_m432_b1_synth_0001_s013_a01",
+      "episode_step": 13,
+      "attempt": 1,
+      "identity": {
+        "decision_id": "dec_ep_m432_b1_synth_0001_s013_a01",
+        "candidate_id": "cand_0003",
+        "snapshot_id": "snap_ep_m432_b1_synth_0001_s013_m12",
+        "plan_id": "plan_ep_m432_b1_synth_0001_s013_a01",
+        "candidate_pool_version": 3,
+        "episode_id": "ep_m432_b1_synth_0001",
+        "execution_id": "exe_ep_m432_b1_synth_0001_s013_a01"
+      },
+      "versions": {
+        "map_version": 12,
+        "map_content_version": null,
+        "env_version": 7,
+        "evidence_version": 12,
+        "candidate_pool_version": 3
+      },
+      "target": {
+        "target_patch_ids": [],
+        "target_frontier_ids": [
+          "front_0002"
+        ],
+        "target_region_ids": [],
+        "target_region_binding": "UNMAPPED",
+        "attribution_status": "UNATTRIBUTED",
+        "attribution_note": "移动失败未产生观测，无法归因到任何 patch/frontier"
+      },
+      "prediction": {
+        "surface_gain": 80,
+        "free_unknown_gain": 520,
+        "total_gain": 600.0,
+        "metric": "VOXEL_EQUIVALENT",
+        "unit": "voxel_equivalent",
+        "availability": "AVAILABLE"
+      },
+      "actual": {
+        "new_surface_voxels": null,
+        "new_free_voxels": null,
+        "gain_scope": "GLOBAL_STEP_DELTA",
+        "availability": "UNAVAILABLE",
+        "note": "融合未执行"
+      },
+      "execution": {
+        "status": "FAILED",
+        "failure_reason": "base_tilt_exceeded: 底盘俯仰 9.7 度超过 8 度上限",
+        "moved": false,
+        "position_error_m": null,
+        "observation_valid": false,
+        "fusion_status": "NOT_ATTEMPTED",
+        "honest_failures": [
+          "BASE_TILT_EXCEEDED",
+          "NO_OBSERVATION"
+        ],
+        "executed_candidate_id": "cand_0007_substituted"
+      },
+      "comparison": {
+        "status": "NOT_COMPARABLE",
+        "prediction_error": null,
+        "error_definition": null,
+        "reason": "无实际增益，不可比较",
+        "calibrated": false
+      },
+      "evidence_refs": [],
+      "evidence_refs_availability": "NOT_IMPLEMENTED",
+      "tool_calls": [],
+      "provenance": {
+        "subject": "EXPERIENCE_LEDGER_ENTRY",
+        "synthetic": true,
+        "isolation_verified": true,
+        "recorder": "SYNTHETIC_EXAMPLE"
+      }
+    }
+  ],
+  "ledger_ref_closure": "CLOSED"
+}

@@ -1,0 +1,159 @@
+{
+  "provenance": "Independently recomputed from recorded sensor arrays; not a saved original _points slice. Float64 arithmetic here; live accumulator casts float32.",
+  "source": "runs/m4_2_2a/sessions/scan_session/run_m4_2_2a_isaac3b_20261119_011549/m4_2_2a_isaac3b_20261119_011549/steps/step_0000/sensor/observation.npz",
+  "source_sha256": "ece548ebb7604a15c44bf3002b08e7fc8711c3da6d9230ceeb0b26555048db63",
+  "arrays": {
+    "depth": {
+      "dtype": "float32",
+      "shape": [
+        240,
+        320
+      ]
+    },
+    "intrinsics": {
+      "dtype": "float64",
+      "shape": [
+        6
+      ]
+    },
+    "pose_actual": {
+      "dtype": "float64",
+      "shape": [
+        4,
+        4
+      ]
+    },
+    "pose_mapping": {
+      "dtype": "float64",
+      "shape": [
+        4,
+        4
+      ]
+    },
+    "rgb": {
+      "dtype": "uint8",
+      "shape": [
+        240,
+        320,
+        3
+      ]
+    },
+    "target_mask": {
+      "dtype": "bool",
+      "shape": [
+        240,
+        320
+      ]
+    }
+  },
+  "intrinsics_order": [
+    "fx",
+    "fy",
+    "cx",
+    "cy",
+    "width",
+    "height"
+  ],
+  "intrinsics": [
+    213.33332229543683,
+    213.33332965403437,
+    159.5,
+    119.5,
+    320.0,
+    240.0
+  ],
+  "T_world_from_camera_optical_mapping": [
+    [
+      0.7081249897914479,
+      0.18558819891347622,
+      -0.6812606103811625,
+      0.5641656239121138
+    ],
+    [
+      0.7059885083214564,
+      -0.1699744986423451,
+      0.6875237420841032,
+      -0.5415727762460949
+    ],
+    [
+      0.011799362309326048,
+      -0.967814904945845,
+      -0.25138632582890785,
+      0.7397503462580911
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "first_3_valid_target_pixels": [
+    {
+      "pixel_uv": [
+        65,
+        82
+      ],
+      "depth_m": 1.3837885856628418,
+      "rgb_uint8": [
+        218,
+        217,
+        217
+      ],
+      "point_optical_m": [
+        -0.612975131770756,
+        -0.24324409151870766,
+        1.3837885856628418
+      ],
+      "point_world_m": [
+        -0.8577612743639191,
+        0.018406624008711403,
+        0.6200673596297749
+      ]
+    },
+    {
+      "pixel_uv": [
+        66,
+        82
+      ],
+      "depth_m": 1.3710312843322754,
+      "rgb_uint8": [
+        195,
+        195,
+        194
+      ],
+      "point_optical_m": [
+        -0.6008973361767673,
+        -0.24100159710551838,
+        1.3710312843322754
+      ],
+      "point_world_m": [
+        -0.8401014580917272,
+        0.01778129449064736,
+        0.6212465615075273
+      ]
+    },
+    {
+      "pixel_uv": [
+        73,
+        82
+      ],
+      "depth_m": 1.2977397441864014,
+      "rgb_uint8": [
+        183,
+        183,
+        183
+      ],
+      "point_optical_m": [
+        -0.5261929391258762,
+        -0.22811831834205723,
+        1.2977397441864014
+      ],
+      "point_world_m": [
+        -0.734879783815324,
+        0.017942237536772265,
+        0.6280838875341936
+      ]
+    }
+  ]
+}

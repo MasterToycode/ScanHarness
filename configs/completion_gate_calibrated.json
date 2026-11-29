@@ -1,0 +1,17 @@
+{
+  "version": "m5.completion_gate.1",
+  "completeness_min": 0.69,
+  "undone_surface_max": 0.27,
+  "boundary_max": 0.2,
+  "well_observed_min": 0.55,
+  "growth_window": 2,
+  "growth_max_voxels": 150.0,
+  "min_decision_steps": 12,
+  "max_surface_gain_fraction": 0.1,
+  "reliability_min": null,
+  "max_recent_failures": 2,
+  "recent_failure_window": 5,
+  "calibration_source": "offline GT calibration on completion_calibration_steps.csv",
+  "calibration_rows": 36,
+  "calibration_false_positives": 0
+}

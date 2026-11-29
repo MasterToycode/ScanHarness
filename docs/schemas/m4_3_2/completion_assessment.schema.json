@@ -1,0 +1,688 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://embodied_ai.local/schemas/m4_3_2/completion_assessment.schema.json",
+  "title": "M4-3.2 CompletionAssessment",
+  "description": "独立于 VLM 的任务完成评估。扫描任务是否完成 ≠ 机器人是否还能继续执行。COMPLETE 必须由本评估给出；VLM 停止请求、预算耗尽、运动失败、候选池为空均不得自动成为 COMPLETE。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "document_version",
+    "assessment_id",
+    "episode_id",
+    "episode_step",
+    "completion_profile",
+    "status",
+    "trigger_reason",
+    "allowed",
+    "reason_codes",
+    "criteria",
+    "required_criteria",
+    "passed_criteria",
+    "failed_criteria",
+    "unknown_criteria",
+    "evidence_refs",
+    "rules_compliance",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "m4-3.2.ca.3"
+    },
+    "document_version": {
+      "const": "FROZEN"
+    },
+    "assessment_id": {
+      "type": "string",
+      "pattern": "^ca_[A-Za-z0-9_.:-]+$"
+    },
+    "episode_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "episode_step": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "completion_profile": {
+      "$ref": "#/$defs/completion_profile"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "COMPLETE",
+        "INCOMPLETE",
+        "BLOCKED",
+        "UNCERTAIN"
+      ]
+    },
+    "trigger_reason": {
+      "type": "string",
+      "enum": [
+        "CRITERIA_SATISFIED",
+        "CRITERIA_UNMET",
+        "OPERATIONAL_LIMIT",
+        "INSUFFICIENT_EVIDENCE"
+      ]
+    },
+    "allowed": {
+      "type": "boolean",
+      "description": "是否允许据此终止；只有 COMPLETE 才允许 true"
+    },
+    "stop_guard_status": {
+      "type": "string",
+      "enum": [
+        "CONTINUE",
+        "OPERATIONALLY_COMPLETE",
+        "STOP_BUDGET",
+        "STOP_NO_FEASIBLE_VIEW",
+        "STOP_EXECUTION_FAILURE",
+        "STOP_UNCERTAIN"
+      ],
+      "description": "现有 StopGuard 6 状态（stop_guard.py:164-172）原样透传；本契约不改其枚举"
+    },
+    "reason_codes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/reason_code"
+      }
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/criterion"
+      }
+    },
+    "required_criteria": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "passed_criteria": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "failed_criteria": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "unknown_criteria": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "blocking_conditions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "detail"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/$defs/reason_code"
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "unresolved_requirements": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence_refs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "availability",
+        "refs"
+      ],
+      "properties": {
+        "availability": {
+          "type": "string",
+          "enum": [
+            "AVAILABLE",
+            "NOT_IMPLEMENTED"
+          ],
+          "description": "当前 StopReport.evidence 是 13 行文本且落盘被裁，非 ref → NOT_IMPLEMENTED"
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence_ref"
+          }
+        }
+      }
+    },
+    "rules_compliance": {
+      "$ref": "#/$defs/rules_compliance"
+    },
+    "provenance": {
+      "$ref": "#/$defs/provenance"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "COMPLETE"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "allowed": {
+            "const": true
+          },
+          "trigger_reason": {
+            "const": "CRITERIA_SATISFIED"
+          },
+          "failed_criteria": {
+            "maxItems": 0
+          },
+          "unknown_criteria": {
+            "maxItems": 0
+          },
+          "required_criteria": {
+            "minItems": 1
+          },
+          "completion_profile": {
+            "properties": {
+              "status": {
+                "const": "CALIBRATED"
+              },
+              "thresholds_calibrated": {
+                "const": true
+              },
+              "calibration": {
+                "properties": {
+                  "basis": {
+                    "enum": [
+                      "SYNTHETIC_EXAMPLE",
+                      "REAL_EXPERIMENT"
+                    ]
+                  },
+                  "reference": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "calibrated_at": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "basis",
+                  "reference",
+                  "calibrated_at"
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "thresholds_calibrated",
+              "calibration"
+            ]
+          },
+          "criteria": {
+            "items": {
+              "properties": {
+                "calibrated": {
+                  "const": true
+                },
+                "calibration_basis": {
+                  "enum": [
+                    "SYNTHETIC_EXAMPLE",
+                    "REAL_EXPERIMENT"
+                  ]
+                }
+              },
+              "required": [
+                "calibrated",
+                "calibration_basis"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "not": {
+              "const": "COMPLETE"
+            }
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "allowed": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "BLOCKED"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "trigger_reason": {
+            "const": "OPERATIONAL_LIMIT"
+          },
+          "blocking_conditions": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "UNCERTAIN"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "trigger_reason": {
+            "const": "INSUFFICIENT_EVIDENCE"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "INCOMPLETE"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "trigger_reason": {
+            "const": "CRITERIA_UNMET"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "reason_code": {
+      "type": "string",
+      "enum": [
+        "ASSESSOR_UNAVAILABLE",
+        "BEST_GAIN_BELOW_THRESHOLD",
+        "BUDGET_EXHAUSTED",
+        "CALIBRATION_MISSING",
+        "COMPLETENESS_BELOW_THRESHOLD",
+        "CRITERION_UNCALIBRATED",
+        "EVIDENCE_UNAVAILABLE",
+        "EXECUTION_FAILURES",
+        "FRONTIER_ABOVE_THRESHOLD",
+        "MISSING_METRIC",
+        "NO_FEASIBLE_VIEW",
+        "OPERATIONAL_LIMIT_REACHED",
+        "POLICY_INVALID_DECISIONS",
+        "PROFILE_UNCONFIGURED",
+        "RELIABILITY_UNCALIBRATED",
+        "THRESHOLDS_UNCALIBRATED",
+        "UNDONE_FRACTION_ABOVE_THRESHOLD"
+      ]
+    },
+    "completion_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile_id",
+        "status",
+        "thresholds_calibrated",
+        "config_source",
+        "threshold_relaxation",
+        "calibration"
+      ],
+      "properties": {
+        "profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "任务级配置 id；'UNCONFIGURED' 表示未配置，此时不得 COMPLETE"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "CALIBRATED",
+            "CONFIGURED",
+            "UNCONFIGURED"
+          ],
+          "description": "CALIBRATED=阈值有可追溯标定来源（当前只允许合成示例）；CONFIGURED=任务级配置但未标定；UNCONFIGURED=未配置。COMPLETE 只允许 CALIBRATED"
+        },
+        "budget_steps": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "thresholds_calibrated": {
+          "type": "boolean",
+          "description": "true 仅当存在可追溯标定（calibration.basis != NONE）；未标定必须 false，且此时不得 COMPLETE"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "config_source": {
+          "type": "string",
+          "enum": [
+            "TASK_CONFIG",
+            "DEFAULT_HARDCODED"
+          ],
+          "description": "任务级配置来源；UNCONFIGURED 时只能是 DEFAULT_HARDCODED"
+        },
+        "threshold_relaxation": {
+          "const": "FORBIDDEN",
+          "description": "允许任务级配置阈值，但禁止为通过而放宽未标定阈值"
+        },
+        "threshold_provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "HARDCODED_ENGINEERING",
+                "EXPERIMENTALLY_CALIBRATED"
+              ],
+              "description": "HARDCODED_ENGINEERING=工程硬编码；EXPERIMENTALLY_CALIBRATED=有实验标定。"
+            },
+            "calibrated": {
+              "type": "boolean",
+              "description": "必须与 source 一致：EXPERIMENTALLY_CALIBRATED -> true；HARDCODED_ENGINEERING -> false"
+            }
+          }
+        },
+        "calibration": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "basis",
+            "method",
+            "reference",
+            "calibrated_at"
+          ],
+          "properties": {
+            "basis": {
+              "type": "string",
+              "enum": [
+                "SYNTHETIC_EXAMPLE",
+                "REAL_EXPERIMENT",
+                "NONE"
+              ],
+              "description": "REAL_EXPERIMENT 当前 NOT_IMPLEMENTED（无标定实验）；示例只能 SYNTHETIC_EXAMPLE/NONE"
+            },
+            "method": {
+              "type": "string",
+              "minLength": 1
+            },
+            "reference": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "calibrated_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "criterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "criterion_id",
+        "family",
+        "metric",
+        "direction",
+        "threshold",
+        "observed",
+        "verdict",
+        "availability",
+        "calibrated"
+      ],
+      "properties": {
+        "criterion_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "family": {
+          "type": "string",
+          "enum": [
+            "COVERAGE",
+            "DIRECTION",
+            "FRONTIER",
+            "SENSOR_VALIDITY",
+            "GEOMETRIC_CONSISTENCY",
+            "BUDGET",
+            "EXECUTION"
+          ]
+        },
+        "metric": {
+          "type": "string",
+          "minLength": 1
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "AT_LEAST",
+            "AT_MOST"
+          ]
+        },
+        "threshold": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observed": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "FAIL",
+            "UNKNOWN"
+          ]
+        },
+        "availability": {
+          "type": "string",
+          "enum": [
+            "AVAILABLE",
+            "DEGRADED",
+            "UNKNOWN",
+            "UNAVAILABLE",
+            "STALE"
+          ]
+        },
+        "calibrated": {
+          "type": "boolean",
+          "description": "该 criterion 阈值是否有标定来源；未标定必须 false，COMPLETE 要求全部 true"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "calibration_basis": {
+          "type": "string",
+          "enum": [
+            "SYNTHETIC_EXAMPLE",
+            "REAL_EXPERIMENT",
+            "NONE"
+          ]
+        }
+      }
+    },
+    "evidence_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref_type",
+        "ref_id",
+        "episode_id"
+      ],
+      "properties": {
+        "ref_type": {
+          "type": "string",
+          "enum": [
+            "PATCH",
+            "FRONTIER",
+            "REGION",
+            "TOOL_RESULT",
+            "SNAPSHOT",
+            "HISTORY",
+            "CANDIDATE"
+          ]
+        },
+        "ref_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "episode_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "rules_compliance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "missing_evidence_blocks_complete",
+        "budget_alone_cannot_complete",
+        "motion_failure_cannot_complete",
+        "empty_pool_cannot_complete",
+        "vlm_stop_request_not_completion",
+        "reliability_is_not_error_metric"
+      ],
+      "properties": {
+        "missing_evidence_blocks_complete": {
+          "const": true
+        },
+        "budget_alone_cannot_complete": {
+          "const": true
+        },
+        "motion_failure_cannot_complete": {
+          "const": true
+        },
+        "empty_pool_cannot_complete": {
+          "const": true
+        },
+        "vlm_stop_request_not_completion": {
+          "const": true
+        },
+        "reliability_is_not_error_metric": {
+          "const": true
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject",
+        "assessor",
+        "method",
+        "operational_vs_task_separated",
+        "stop_guard_invoked",
+        "synthetic",
+        "isolation_verified",
+        "accuracy_claims"
+      ],
+      "properties": {
+        "subject": {
+          "const": "COMPLETION_ASSESSMENT"
+        },
+        "assessor": {
+          "type": "string",
+          "enum": [
+            "RULE_BASED_V0",
+            "STOP_GUARD_ONLY",
+            "SYNTHETIC_EXAMPLE"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "CRITERIA_TABLE",
+            "STOP_GUARD_PASSTHROUGH"
+          ]
+        },
+        "operational_vs_task_separated": {
+          "const": true,
+          "description": "工程终止（预算/失败/无候选）与任务完成必须分开表达"
+        },
+        "stop_guard_invoked": {
+          "type": "boolean"
+        },
+        "synthetic": {
+          "type": "boolean"
+        },
+        "isolation_verified": {
+          "const": true
+        },
+        "accuracy_claims": {
+          "const": false
+        }
+      }
+    }
+  }
+}

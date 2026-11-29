@@ -1,0 +1,810 @@
+{
+  "schema_version": "m4-3.2.ga.3",
+  "document_version": "FROZEN",
+  "metadata": {
+    "assessment_id": "ga_ep_m432_b1_synth_0001_s015_degraded",
+    "episode_id": "ep_m432_b1_synth_0001",
+    "episode_step": 15,
+    "observation_count": 14,
+    "generated_at": null,
+    "decision_mode": "MOCK",
+    "snapshot_id": "snap_ep_m432_b1_synth_0001_s015_map0014"
+  },
+  "versions": {
+    "map_version": {
+      "value": 14,
+      "availability": "AVAILABLE",
+      "semantics": "ACCEPTED_OBSERVATION_COUNT",
+      "detection": "COUNTER",
+      "note": "legacy：接受融合帧计数，不是内容版本"
+    },
+    "map_content_version": {
+      "value": null,
+      "availability": "UNAVAILABLE",
+      "semantics": "CONTENT_VERSION",
+      "detection": "INCREMENTAL_VOXEL_DIFF",
+      "included_fields": [
+        "state",
+        "dirs",
+        "done"
+      ],
+      "excluded_fields": [
+        "n_surface",
+        "n_done",
+        "n_free",
+        "n_frames"
+      ],
+      "note": "NOT_IMPLEMENTED：Batch 2 从 map_store content_hash + 体素差异暴露"
+    },
+    "env_version": {
+      "value": 9,
+      "availability": "AVAILABLE",
+      "semantics": "LEGACY_COUNT_SIGNATURE",
+      "detection": "COUNTER",
+      "included_fields": [
+        "n_surface",
+        "n_done",
+        "n_free",
+        "n_frames"
+      ],
+      "excluded_fields": [
+        "state",
+        "dirs",
+        "done"
+      ],
+      "note": "env_map.py:224-253 的 (n_surface,n_done,n_free,n_frames) 计数签名；dirs-only 变化不涨（已知盲区）"
+    },
+    "env_content_version": {
+      "value": null,
+      "availability": "UNAVAILABLE",
+      "semantics": "CONTENT_VERSION",
+      "detection": "INCREMENTAL_VOXEL_DIFF",
+      "included_fields": [
+        "state",
+        "dirs",
+        "done"
+      ],
+      "excluded_fields": [
+        "n_surface",
+        "n_done",
+        "n_free",
+        "n_frames"
+      ],
+      "note": "NOT_IMPLEMENTED：env 分层内容签名尚未落盘"
+    },
+    "state_version": {
+      "value": 15,
+      "availability": "AVAILABLE",
+      "semantics": "CALL_COUNT",
+      "detection": "COUNTER",
+      "note": "状态调用计数"
+    },
+    "evidence_version": {
+      "value": 14,
+      "availability": "AVAILABLE",
+      "semantics": "EVIDENCE_STATE_VERSION",
+      "detection": "INCREMENTAL_EVIDENCE_DIFF",
+      "included_fields": [
+        "observation_count_by_patch",
+        "observed_directions",
+        "completeness_score",
+        "boundary_fraction",
+        "sample_counts_by_patch"
+      ],
+      "excluded_fields": [
+        "occupancy",
+        "surface_mask",
+        "reliability_ewma"
+      ],
+      "note": "逐 patch 证据状态版本；与地图内容版本相互独立"
+    },
+    "candidate_pool_version": {
+      "value": 15,
+      "availability": "AVAILABLE",
+      "semantics": "POOL_SIGNATURE_VERSION",
+      "detection": "CONTENT_HASH",
+      "note": "候选池签名版本"
+    }
+  },
+  "version_policy": {
+    "online_increment": "INCREMENTAL_VOXEL_DIFF",
+    "content_hash_role": "CHECKPOINT_INTEGRITY_ONLY",
+    "evidence_independent_of_map_content": true,
+    "observation_count_role": "ACCEPTED_OBSERVATIONS"
+  },
+  "robot": {
+    "availability": "DEGRADED",
+    "source": "ISAAC_FK",
+    "state_version": 15,
+    "base_pose_world": {
+      "position_m": [
+        0.0,
+        -1.2,
+        0.0
+      ],
+      "yaw_rad": 0.0
+    },
+    "arm_joint_positions_rad": null,
+    "end_effector_pose_world_from_tool": null,
+    "camera_pose_world_from_optical": null,
+    "commanded_camera_pose_world_from_optical": null,
+    "observation_valid": null,
+    "depth_valid_ratio": null,
+    "execution_status": "UNKNOWN",
+    "last_execution": null,
+    "pose_uncertainty_m": null,
+    "freshness": {
+      "status": "UNKNOWN",
+      "method": "NONE",
+      "age_steps": null,
+      "stale_reasons": [
+        "robot_state_block_carries_no_camera_pose",
+        "version_equality_check_unavailable"
+      ]
+    },
+    "unavailable_fields": [
+      "arm_joint_positions_rad",
+      "end_effector_pose_world_from_tool",
+      "camera_pose_world_from_optical",
+      "commanded_camera_pose_world_from_optical",
+      "observation_valid",
+      "depth_valid_ratio",
+      "last_execution",
+      "pose_uncertainty_m"
+    ]
+  },
+  "spatial": {
+    "grids": {
+      "patch_grid": {
+        "res_m": 0.02,
+        "lo_m": [
+          -0.8,
+          -1.0,
+          0.3
+        ],
+        "dims": [
+          80,
+          100,
+          40
+        ]
+      },
+      "frontier_bin_grid": {
+        "res_m": 0.05,
+        "origin": "WORLD_ORIGIN"
+      },
+      "region_partition": {
+        "kind": "FUSELAGE_BANDS",
+        "bands": 6,
+        "sectors": 8,
+        "bounds_lo_m": [
+          -0.8,
+          -2.0,
+          0.3
+        ],
+        "bounds_hi_m": [
+          0.8,
+          2.0,
+          1.4
+        ],
+        "bounds_scope": "EPISODE_LOCAL",
+        "region_count": 48
+      }
+    },
+    "patches": [
+      {
+        "patch_id": "patch_0001",
+        "id_scope": "WORLD_GRID",
+        "centroid_world_m": [
+          0.1,
+          0.45,
+          0.62
+        ],
+        "voxel_count": 812,
+        "area_estimate_m2": 0.0325,
+        "normal_world": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "status": "PARTIAL",
+        "undone_fraction": 0.42,
+        "completeness_score": 0.58,
+        "reliability_score": 0.71,
+        "surface_gain_potential": 120.0
+      },
+      {
+        "patch_id": "patch_0002",
+        "id_scope": "WORLD_GRID",
+        "centroid_world_m": [
+          0.05,
+          1.35,
+          0.68
+        ],
+        "voxel_count": 1034,
+        "area_estimate_m2": 0.0412,
+        "normal_world": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "status": "PARTIAL",
+        "undone_fraction": 0.55,
+        "completeness_score": 0.45,
+        "reliability_score": 0.66,
+        "surface_gain_potential": 210.0
+      },
+      {
+        "patch_id": "patch_0003",
+        "id_scope": "WORLD_GRID",
+        "centroid_world_m": [
+          -0.12,
+          0.2,
+          0.75
+        ],
+        "voxel_count": 507,
+        "area_estimate_m2": 0.0203,
+        "normal_world": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "status": "DONE",
+        "undone_fraction": 0.08,
+        "completeness_score": 0.92,
+        "reliability_score": 0.84,
+        "surface_gain_potential": 12.0
+      },
+      {
+        "patch_id": "patch_0004",
+        "id_scope": "WORLD_GRID",
+        "centroid_world_m": [
+          0.22,
+          -0.55,
+          0.5
+        ],
+        "voxel_count": 2,
+        "area_estimate_m2": null,
+        "normal_world": null,
+        "status": "UNSEEN",
+        "undone_fraction": 1.0,
+        "completeness_score": 0.0,
+        "reliability_score": null,
+        "surface_gain_potential": 60.0
+      }
+    ],
+    "patch_count": 4,
+    "patches_truncated": false,
+    "regions": [
+      {
+        "region_id": "region_fuselage_b01_s03",
+        "id_scope": "STRUCTURE_NAME",
+        "bounds_lo_m": [
+          -0.25,
+          0.2,
+          0.3
+        ],
+        "bounds_hi_m": [
+          0.25,
+          0.8,
+          1.1
+        ],
+        "bounds_scope": "EPISODE_LOCAL",
+        "status": "PARTIAL",
+        "observed_surface_count": 210,
+        "done_surface_count": 84,
+        "frontier_voxel_count": 36,
+        "angular_diversity": 0.42,
+        "observation_count": 3,
+        "first_observed_step": 4,
+        "last_observed_step": 13,
+        "coverage": 0.4,
+        "priority": 0.62,
+        "priority_is_heuristic": true,
+        "confidence": null
+      },
+      {
+        "region_id": "region_fuselage_b02_s04",
+        "id_scope": "STRUCTURE_NAME",
+        "bounds_lo_m": [
+          -0.25,
+          0.8,
+          0.3
+        ],
+        "bounds_hi_m": [
+          0.25,
+          1.4,
+          1.1
+        ],
+        "bounds_scope": "EPISODE_LOCAL",
+        "status": "DONE",
+        "observed_surface_count": 268,
+        "done_surface_count": 241,
+        "frontier_voxel_count": 8,
+        "angular_diversity": 0.51,
+        "observation_count": 4,
+        "first_observed_step": 5,
+        "last_observed_step": 14,
+        "coverage": 0.9,
+        "priority": 0.2,
+        "priority_is_heuristic": true,
+        "confidence": null
+      },
+      {
+        "region_id": "region_fuselage_b03_s05",
+        "id_scope": "STRUCTURE_NAME",
+        "bounds_lo_m": [
+          -0.25,
+          1.4,
+          0.3
+        ],
+        "bounds_hi_m": [
+          0.25,
+          2.0,
+          1.1
+        ],
+        "bounds_scope": "EPISODE_LOCAL",
+        "status": "UNSEEN",
+        "observed_surface_count": null,
+        "done_surface_count": null,
+        "frontier_voxel_count": null,
+        "angular_diversity": null,
+        "observation_count": null,
+        "first_observed_step": null,
+        "last_observed_step": null,
+        "coverage": null,
+        "priority": null,
+        "priority_is_heuristic": true,
+        "confidence": null
+      }
+    ],
+    "region_count": 48,
+    "observed_regions": [
+      "region_fuselage_b01_s03",
+      "region_fuselage_b02_s04"
+    ],
+    "unknown_regions": [
+      "region_fuselage_b00_s00",
+      "region_fuselage_b05_s07"
+    ],
+    "regions_truncated": true,
+    "frontiers": [
+      {
+        "frontier_id": "front_0001",
+        "id_scope": "WORLD_GRID",
+        "kind": "SURFACE",
+        "count": 214,
+        "centroid_world_m": [
+          0.12,
+          1.05,
+          0.74
+        ],
+        "mean_undone_fraction": 0.61,
+        "provenance": "EVIDENCE_BINS"
+      },
+      {
+        "frontier_id": "front_0002",
+        "id_scope": "WORLD_GRID",
+        "kind": "FREE_UNKNOWN",
+        "count": 598,
+        "centroid_world_m": [
+          -0.56,
+          0.31,
+          0.95
+        ],
+        "mean_undone_fraction": null,
+        "provenance": "CANDIDATE_SEEDS"
+      }
+    ],
+    "frontier_count": 2,
+    "frontiers_truncated": false,
+    "relationships": {
+      "patch_to_region": "UNMAPPED",
+      "patch_to_region_derivation": "NONE",
+      "region_to_frontier": "UNMAPPED",
+      "region_lineage": "NONE",
+      "frontier_patch_ids": "EVIDENCE_ONLY"
+    },
+    "totals": {
+      "surface_voxels": 18432,
+      "done_voxels": 9012,
+      "free_voxels": 55210,
+      "frontier_voxels": 812,
+      "unknown_surface_voxels": 9420,
+      "est_coverage": {
+        "value": 0.41,
+        "unit": "ratio",
+        "availability": "AVAILABLE",
+        "calibrated": false,
+        "note": "已发现表面的方向覆盖代理；分母随发现增长，不得当重建精度"
+      },
+      "res_m": 0.02,
+      "accumulated_points": 46211
+    },
+    "region_index": [
+      {
+        "region_id": "region_fuselage_b01_s03",
+        "status": "PARTIAL",
+        "coverage": 0.4,
+        "frontier_voxel_count": 36
+      },
+      {
+        "region_id": "region_fuselage_b02_s04",
+        "status": "DONE",
+        "coverage": 0.9,
+        "frontier_voxel_count": 8
+      },
+      {
+        "region_id": "region_fuselage_b03_s05",
+        "status": "UNSEEN",
+        "coverage": null,
+        "frontier_voxel_count": null
+      }
+    ],
+    "regions_total": 48
+  },
+  "observation_adequacy": {
+    "coverage": {
+      "value": 0.41,
+      "unit": "ratio",
+      "availability": "AVAILABLE",
+      "calibrated": false,
+      "note": "n_done / n_surface 代理"
+    },
+    "directional_coverage": {
+      "mean": 0.44,
+      "min": 0.05,
+      "patches_below_threshold": 2,
+      "threshold": 0.3
+    },
+    "observation_counts": {
+      "median": 3.0,
+      "max": 6,
+      "patches_never_observed": 0
+    },
+    "depth_validity": {
+      "median": 0.88,
+      "min": 0.71
+    },
+    "boundary_fraction": {
+      "value": null,
+      "unit": "ratio",
+      "availability": "UNKNOWN",
+      "calibrated": false,
+      "note": "本步 builder 未产出该字段；未知不得写 0"
+    },
+    "frontier_distribution": {
+      "surface_frontiers": 1,
+      "free_unknown_frontiers": 1,
+      "max_frontier_voxels_per_patch": 214
+    },
+    "denominators": {
+      "coverage_denominator": "DISCOVERED_SURFACE_DIRECTIONS",
+      "growth_behavior": "GROWS_WITH_DISCOVERY"
+    },
+    "overall": {
+      "status": "PARTIAL",
+      "note": "覆盖与方向仍不足；reliability 未标定，不能当质量证明"
+    }
+  },
+  "geometric_consistency": {
+    "cross_view_residual": {
+      "value": 0.0042,
+      "unit": "m",
+      "availability": "AVAILABLE",
+      "calibrated": false,
+      "note": "跨视角残差中位数代理；未校准"
+    },
+    "reliability_state_counts": {
+      "SUPPORTED": 2,
+      "PROVISIONAL": 1,
+      "INCONSISTENT": 0,
+      "STALE": 0,
+      "UNKNOWN": 1
+    },
+    "observation_conflicts": 2,
+    "reliability_calibrated": false,
+    "independent_geometric_validation": {
+      "status": "NOT_IMPLEMENTED",
+      "note": "无独立几何验证；GT 不进入 GA"
+    }
+  },
+  "candidate_pool": {
+    "candidate_count": 3,
+    "candidates_truncated": false,
+    "region_binding": "UNMAPPED",
+    "candidates": [
+      {
+        "candidate_id": "cand_0001",
+        "id_scope": "PER_CALL",
+        "source": "reliability_review",
+        "target_patch_ids": [
+          "patch_0001"
+        ],
+        "target_frontier_ids": [],
+        "target_region_binding": "UNMAPPED",
+        "target_region_ids": [],
+        "geometry": {
+          "camera_pose_world_from_optical": {
+            "from_frame": "camera_optical",
+            "to_frame": "world",
+            "units": "m",
+            "matrix_4x4": [
+              [
+                0.0,
+                0.0,
+                -1.0,
+                1.5
+              ],
+              [
+                1.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                -1.0,
+                0.0,
+                0.7
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          "camera_position_world_m": [
+            1.5,
+            0.0,
+            0.7
+          ],
+          "camera_forward_world": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "target_point_world_m": [
+            0.5,
+            0.0,
+            0.7
+          ],
+          "view_direction_world": [
+            -1.0,
+            0.0,
+            0.0
+          ]
+        },
+        "predicted": {
+          "surface_gain": 420,
+          "free_unknown_gain": 0,
+          "total_gain": 420.0
+        },
+        "quality_adjusted_gain": {
+          "value": 315.0,
+          "availability": "AVAILABLE",
+          "derivation": "TOTAL_GAIN_TIMES_QUALITY_PRIOR"
+        },
+        "geometric_quality_prior": 0.75,
+        "standoff_m": 0.45,
+        "motion_cost_m": 1.82,
+        "feasibility": {
+          "status": "FEASIBLE",
+          "reason": "IK 可解且腕点净空 0.14 m"
+        }
+      },
+      {
+        "candidate_id": "cand_0002",
+        "id_scope": "PER_CALL",
+        "source": "direction_gap",
+        "target_patch_ids": [
+          "patch_0002",
+          "patch_0003"
+        ],
+        "target_frontier_ids": [],
+        "target_region_binding": "UNMAPPED",
+        "target_region_ids": [],
+        "geometry": {
+          "camera_pose_world_from_optical": {
+            "from_frame": "camera_optical",
+            "to_frame": "world",
+            "units": "m",
+            "matrix_4x4": [
+              [
+                1.0,
+                0.0,
+                0.0,
+                0.3
+              ],
+              [
+                0.0,
+                0.0,
+                -1.0,
+                1.2
+              ],
+              [
+                0.0,
+                1.0,
+                0.0,
+                0.6
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          "camera_position_world_m": [
+            0.3,
+            1.2,
+            0.6
+          ],
+          "camera_forward_world": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "target_point_world_m": [
+            0.3,
+            0.2,
+            0.6
+          ],
+          "view_direction_world": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        },
+        "predicted": {
+          "surface_gain": 610,
+          "free_unknown_gain": 40,
+          "total_gain": 650.0
+        },
+        "quality_adjusted_gain": {
+          "value": 520.0,
+          "availability": "AVAILABLE",
+          "derivation": "TOTAL_GAIN_TIMES_QUALITY_PRIOR"
+        },
+        "geometric_quality_prior": 0.8,
+        "standoff_m": 0.6,
+        "motion_cost_m": 2.35,
+        "feasibility": {
+          "status": "UNCHECKED",
+          "reason": "未进入真可行性检查预算"
+        }
+      },
+      {
+        "candidate_id": "cand_0003",
+        "id_scope": "PER_CALL",
+        "source": "frontier_expand",
+        "target_patch_ids": [],
+        "target_frontier_ids": [
+          "front_0002"
+        ],
+        "target_region_binding": "UNMAPPED",
+        "target_region_ids": [],
+        "geometry": {
+          "camera_pose_world_from_optical": {
+            "from_frame": "camera_optical",
+            "to_frame": "world",
+            "units": "m",
+            "matrix_4x4": [
+              [
+                1.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                -1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                -1.0,
+                1.5
+              ],
+              [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          },
+          "camera_position_world_m": [
+            0.0,
+            0.0,
+            1.5
+          ],
+          "camera_forward_world": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "target_point_world_m": [
+            0.0,
+            0.0,
+            0.5
+          ],
+          "view_direction_world": [
+            0.0,
+            0.0,
+            -1.0
+          ]
+        },
+        "predicted": {
+          "surface_gain": 80,
+          "free_unknown_gain": 520,
+          "total_gain": 600.0
+        },
+        "quality_adjusted_gain": {
+          "value": null,
+          "availability": "UNKNOWN",
+          "derivation": "TOTAL_GAIN_TIMES_QUALITY_PRIOR"
+        },
+        "geometric_quality_prior": null,
+        "standoff_m": null,
+        "motion_cost_m": 2.9,
+        "feasibility": {
+          "status": "FEASIBLE",
+          "reason": "IK 可解且腕点净空 0.16 m"
+        }
+      }
+    ],
+    "prompt_rendering": {
+      "vectors": "POSITION_FORWARD_TARGET_VIEW_DIRECTION",
+      "matrix": "GA_ONLY_UNTIL_POSE_TOOL",
+      "decimals": 4,
+      "units": "m"
+    }
+  },
+  "reference_set": {
+    "snapshot_id": "snap_ep_m432_b1_synth_0001_s015_map0014",
+    "candidate_pool_version": 15,
+    "candidate_ids": [
+      "cand_0001",
+      "cand_0002",
+      "cand_0003"
+    ],
+    "resolvable_patch_ids": [
+      "patch_0001",
+      "patch_0002",
+      "patch_0003",
+      "patch_0004"
+    ],
+    "resolvable_region_ids": [
+      "region_fuselage_b01_s03",
+      "region_fuselage_b02_s04",
+      "region_fuselage_b03_s05"
+    ],
+    "resolvable_frontier_ids": [
+      "front_0001",
+      "front_0002"
+    ],
+    "closure_status": "CLOSED",
+    "truncated_but_closed": true
+  },
+  "provenance": {
+    "subject": "GLOBAL_ASSESSMENT",
+    "producers": [
+      "agent_harness.world.snapshot.SnapshotBuilder",
+      "docs/examples/m4_3_2 (synthetic composition)"
+    ],
+    "data_versions": {
+      "map_version": 14,
+      "env_version": 9,
+      "state_version": 15,
+      "evidence_version": 14
+    },
+    "synthetic": true,
+    "isolation_verified": true,
+    "accuracy_claims": false
+  }
+}

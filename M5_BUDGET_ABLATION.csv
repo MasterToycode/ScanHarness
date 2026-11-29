@@ -1,0 +1,3 @@
+object,budget_steps,episode,recall_2cm,recall_4cm,precision_2cm,chamfer_l1_m,directional_coverage,region_coverage_fraction,high_value_unobserved,completion_v2_status
+mug,20,m5_generic_mug20c_20261123_221544,0.908625,0.946375,0.988646288209607,0.01065480198390232,0.403158,0.583333,20,INCOMPLETE
+mug,40,m5_generic_mug40_20261123_232754,0.908625,0.9465,0.9879931389365352,0.010712182024785867,0.405166,0.583333,20,INCOMPLETE

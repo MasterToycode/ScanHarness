@@ -1,0 +1,501 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://embodied_ai.local/schemas/m4_3_2/global_planning_intent.schema.json",
+  "title": "M4-3.2 GlobalPlanningIntent",
+  "description": "VLM 的全局规划意图（高层），不是机械臂控制指令。必须经编译器映射为现有 ScanDecisionV2 五动作之一，再进 DecisionValidator；不得新增或修改动作枚举。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "document_version",
+    "episode_id",
+    "episode_step",
+    "intent_type",
+    "rationale",
+    "evidence_refs",
+    "payload",
+    "provenance",
+    "reference_closure"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "m4-3.2.gpi.3"
+    },
+    "document_version": {
+      "const": "FROZEN"
+    },
+    "intent_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "id_scope=PER_CALL；harness 侧尚未铸造，示例为合成值"
+    },
+    "episode_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "episode_step": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "intent_type": {
+      "type": "string",
+      "enum": [
+        "SELECT_CANDIDATE",
+        "EXPAND_CANDIDATES",
+        "REQUEST_EVIDENCE",
+        "REQUEST_STOP"
+      ]
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 1,
+      "description": "自然语言理由；不得包含控制字段（velocity/joint/pose 等），否则会被现有 contracts.py 子串规则整条拒绝"
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence_ref"
+      },
+      "description": "意图引用的证据；引用不存在的 ref 必须被语义校验拒绝"
+    },
+    "payload": {
+      "$ref": "#/$defs/payload"
+    },
+    "reference_closure": {
+      "$ref": "#/$defs/reference_closure"
+    },
+    "compilation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/compilation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "编译器填写的映射结果；VLM 不得自填"
+    },
+    "provenance": {
+      "$ref": "#/$defs/provenance"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "intent_type": {
+            "const": "SELECT_CANDIDATE"
+          }
+        },
+        "required": [
+          "intent_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "required": [
+              "candidate_id"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "intent_type": {
+            "const": "EXPAND_CANDIDATES"
+          }
+        },
+        "required": [
+          "intent_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "required": [
+              "strategy"
+            ],
+            "properties": {
+              "strategy": {
+                "enum": [
+                  "EXPLORE",
+                  "EXPAND"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "intent_type": {
+            "const": "REQUEST_EVIDENCE"
+          }
+        },
+        "required": [
+          "intent_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "required": [
+              "evidence_gap"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "intent_type": {
+            "const": "REQUEST_STOP"
+          }
+        },
+        "required": [
+          "intent_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "required": [
+              "requested_status",
+              "reasons"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "evidence_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref_type",
+        "ref_id",
+        "episode_id"
+      ],
+      "properties": {
+        "ref_type": {
+          "type": "string",
+          "enum": [
+            "PATCH",
+            "FRONTIER",
+            "REGION",
+            "TOOL_RESULT",
+            "SNAPSHOT",
+            "HISTORY",
+            "CANDIDATE"
+          ]
+        },
+        "ref_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id_scope": {
+          "type": "string",
+          "enum": [
+            "WORLD_GRID",
+            "STRUCTURE_NAME",
+            "PER_CALL",
+            "EPISODE_LOCAL"
+          ]
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "episode_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "引用所属 episode；跨 episode 引用会被语义校验拒绝（region/patch id 本身无 episode 前缀）"
+        }
+      }
+    },
+    "unit_vec3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "candidate_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "strategy": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "EXPLORE",
+            "EXPAND",
+            null
+          ]
+        },
+        "target_region_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "target_frontier_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "target_patch_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requested_view_directions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/unit_vec3"
+          },
+          "maxItems": 26,
+          "description": "相机期望观察方向（世界系单位向量）。DEFERRED：现有生成器不读取该字段（viewpoint_manager.py:334 仅进 diagnostics）"
+        },
+        "evidence_gap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/evidence_gap"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requested_tool": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "补证据时希望调用的只读工具名；成员校验 DEFERRED（须对 live registry 校验，当前未实现）"
+        },
+        "requested_status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "COMPLETE",
+            "BLOCKED",
+            null
+          ],
+          "description": "停止请求只是请求；COMPLETE 必须由 CompletionAssessor 独立审核，VLM 不能宣布完成"
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unresolved_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "expected_patch_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "expected_region_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "元数据语义；候选侧 region 绑定为 UNMAPPED"
+        }
+      }
+    },
+    "evidence_gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "description"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "COVERAGE_GAP",
+            "DIRECTION_GAP",
+            "RELIABILITY_GAP",
+            "OBSERVATION_CONFLICT",
+            "UNOBSERVED_REGION",
+            "SENSOR_DEGRADED"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "region_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "patch_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "compilation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "compile_status",
+        "action_type",
+        "compile_reason"
+      ],
+      "properties": {
+        "compile_status": {
+          "type": "string",
+          "enum": [
+            "MAPPABLE",
+            "DEFERRED",
+            "REJECTED_PREFLIGHT"
+          ]
+        },
+        "action_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "SELECT_VIEW",
+            "EXPAND_CANDIDATES",
+            "REVISIT_REGION",
+            "STOP_COMPLETE",
+            "STOP_BLOCKED",
+            null
+          ],
+          "description": "与 agent_harness/decisions.py 的五动作一致；null 仅当 DEFERRED/REJECTED_PREFLIGHT"
+        },
+        "compile_reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decision_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "deferred_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject",
+        "producer",
+        "synthetic",
+        "control_fields_present"
+      ],
+      "properties": {
+        "subject": {
+          "const": "GLOBAL_PLANNING_INTENT"
+        },
+        "producer": {
+          "type": "string",
+          "enum": [
+            "REAL_VLM",
+            "MOCK_AGENT",
+            "LEGACY_GREEDY",
+            "SYNTHETIC_EXAMPLE"
+          ]
+        },
+        "synthetic": {
+          "type": "boolean"
+        },
+        "control_fields_present": {
+          "const": false,
+          "description": "false 才会被编译器接受；控制字段必须走 Motion Backend"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "reference_closure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshot_id",
+        "candidate_pool_version",
+        "candidate_ids",
+        "closure_status"
+      ],
+      "properties": {
+        "snapshot_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "candidate_pool_version": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "candidate_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "该轮候选池 id 全集；SELECT_CANDIDATE 的 payload.candidate_id 必须在此集合内"
+        },
+        "closure_status": {
+          "type": "string",
+          "enum": [
+            "CLOSED",
+            "BROKEN"
+          ]
+        }
+      }
+    }
+  }
+}

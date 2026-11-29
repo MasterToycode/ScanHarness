@@ -1,0 +1,2 @@
+object,episode,policy,model,api_calls,prompt_tokens,completion_tokens,latency_mean_s,latency_max_s,decision_steps,recall_1cm,recall_2cm,recall_4cm,precision_2cm,chamfer_l1_m,termination_code,completion_v2_status
+aircraft,m5_generic_aircraft_real2_20261124_010759,generic_c2f,deepseek-flash,43,1213822,72918,8.99,10.73,45,0.49025,0.982125,0.999375,0.9789113707609005,0.008563254458935379,STOP_BUDGET,INCOMPLETE

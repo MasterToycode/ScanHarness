@@ -1,0 +1,80 @@
+{
+  "schema_version": "m4-3.2.el.3",
+  "document_version": "FROZEN",
+  "episode_id": "ep_m432_b1_synth_0001",
+  "ledger_status": "OPEN",
+  "entries": [
+    {
+      "execution_id": "exe_ep_m432_b1_synth_0001_s012_a00",
+      "episode_step": 12,
+      "attempt": 0,
+      "identity": {
+        "decision_id": "dec_ep_m432_b1_synth_0001_s012_a00",
+        "candidate_id": "cand_0002",
+        "snapshot_id": "snap_ep_m432_b1_synth_0001_s012_m11",
+        "plan_id": "plan_ep_m432_b1_synth_0001_s012_a00",
+        "candidate_pool_version": 3,
+        "episode_id": "ep_m432_b1_synth_0001",
+        "execution_id": "exe_ep_m432_b1_synth_0001_s012_a00"
+      },
+      "versions": {
+        "map_version": 11,
+        "map_content_version": null,
+        "env_version": 6,
+        "evidence_version": 11,
+        "candidate_pool_version": 3
+      },
+      "target": {
+        "target_patch_ids": [
+          "patch_0001"
+        ],
+        "target_frontier_ids": [],
+        "target_region_ids": [],
+        "target_region_binding": "UNMAPPED",
+        "attribution_status": "UNATTRIBUTED",
+        "attribution_note": "观测被质量闸拒绝；即时单步增益为 0 也不等于候选无价值，故不归因"
+      },
+      "prediction": {
+        "surface_gain": 420,
+        "free_unknown_gain": 0,
+        "total_gain": 420.0,
+        "metric": "VOXEL_EQUIVALENT",
+        "unit": "voxel_equivalent",
+        "availability": "AVAILABLE"
+      },
+      "actual": {
+        "new_surface_voxels": null,
+        "new_free_voxels": null,
+        "gain_scope": "GLOBAL_STEP_DELTA",
+        "availability": "UNAVAILABLE",
+        "note": "质量闸拒绝，未融合"
+      },
+      "execution": {
+        "status": "INVALID_OBSERVATION",
+        "failure_reason": "near_clip_ratio 0.41 超过 0.30 质量闸阈值",
+        "moved": true,
+        "position_error_m": 0.005,
+        "observation_valid": false,
+        "fusion_status": "REJECTED_BY_QUALITY_GATE",
+        "honest_failures": []
+      },
+      "comparison": {
+        "status": "NOT_COMPARABLE",
+        "prediction_error": null,
+        "error_definition": null,
+        "reason": "观测无效，实际增益不可得",
+        "calibrated": false
+      },
+      "evidence_refs": [],
+      "evidence_refs_availability": "NOT_IMPLEMENTED",
+      "tool_calls": [],
+      "provenance": {
+        "subject": "EXPERIENCE_LEDGER_ENTRY",
+        "synthetic": true,
+        "isolation_verified": true,
+        "recorder": "SYNTHETIC_EXAMPLE"
+      }
+    }
+  ],
+  "ledger_ref_closure": "CLOSED"
+}

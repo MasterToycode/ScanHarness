@@ -1,0 +1,93 @@
+{
+  "schema_version": "m4-3.2.ca.3",
+  "document_version": "FROZEN",
+  "assessment_id": "ca_ep_m432_b1_synth_0001_s020_01",
+  "episode_id": "ep_m432_b1_synth_0001",
+  "episode_step": 20,
+  "completion_profile": {
+    "profile_id": "scan_profile_fuselage_v0",
+    "status": "CONFIGURED",
+    "budget_steps": 36,
+    "thresholds_calibrated": false,
+    "note": "工程默认阈值（stop_guard 硬编码值），从未实验标定；满足阈值只代表按策略可停，不代表重建精度",
+    "config_source": "DEFAULT_HARDCODED",
+    "threshold_relaxation": "FORBIDDEN",
+    "calibration": {
+      "basis": "NONE",
+      "method": "NONE",
+      "reference": null,
+      "calibrated_at": null
+    }
+  },
+  "status": "UNCERTAIN",
+  "trigger_reason": "INSUFFICIENT_EVIDENCE",
+  "allowed": false,
+  "stop_guard_status": "STOP_UNCERTAIN",
+  "reason_codes": [
+    "EVIDENCE_UNAVAILABLE",
+    "RELIABILITY_UNCALIBRATED"
+  ],
+  "criteria": [
+    {
+      "criterion_id": "completeness_score",
+      "family": "COVERAGE",
+      "metric": "completeness_score",
+      "direction": "AT_LEAST",
+      "threshold": 0.6,
+      "observed": 0.68,
+      "verdict": "PASS",
+      "availability": "AVAILABLE",
+      "calibrated": false,
+      "note": "该指标可读，但方向族证据不可读",
+      "calibration_basis": "NONE"
+    },
+    {
+      "criterion_id": "unexplored_direction_fraction",
+      "family": "DIRECTION",
+      "metric": "unexplored_direction_fraction",
+      "direction": "AT_MOST",
+      "threshold": 0.3,
+      "observed": null,
+      "verdict": "UNKNOWN",
+      "availability": "UNKNOWN",
+      "calibrated": false,
+      "note": "方向族证据在本步缺失；未知不得当 0",
+      "calibration_basis": "NONE"
+    }
+  ],
+  "required_criteria": [
+    "completeness_score",
+    "unexplored_direction_fraction"
+  ],
+  "passed_criteria": [
+    "completeness_score"
+  ],
+  "failed_criteria": [],
+  "unknown_criteria": [
+    "unexplored_direction_fraction"
+  ],
+  "blocking_conditions": [],
+  "unresolved_requirements": [],
+  "evidence_refs": {
+    "availability": "NOT_IMPLEMENTED",
+    "refs": []
+  },
+  "rules_compliance": {
+    "missing_evidence_blocks_complete": true,
+    "budget_alone_cannot_complete": true,
+    "motion_failure_cannot_complete": true,
+    "empty_pool_cannot_complete": true,
+    "vlm_stop_request_not_completion": true,
+    "reliability_is_not_error_metric": true
+  },
+  "provenance": {
+    "subject": "COMPLETION_ASSESSMENT",
+    "assessor": "SYNTHETIC_EXAMPLE",
+    "method": "CRITERIA_TABLE",
+    "operational_vs_task_separated": true,
+    "stop_guard_invoked": true,
+    "synthetic": true,
+    "isolation_verified": true,
+    "accuracy_claims": false
+  }
+}

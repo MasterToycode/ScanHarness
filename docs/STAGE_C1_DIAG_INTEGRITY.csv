@@ -1,0 +1,22 @@
+check,scope,expected,actual,status,detail
+csv_exists,diag,True,True,PASS,
+summary_exists,diag,True,True,PASS,
+csv_columns,diag,48,48,PASS,"diag_seq,run_id,action_id,step_index,step_index_source,phase,sample_role,diag_phase_window_id,physics_tick,arm_physics_tick,phase_tick,host_time_s,sim_time_s,x_m,y_m,z_m,yaw_deg,pitch_deg,roll_deg,tilt_deg,yaw_rate_fd_deg_s,vx_mps,vy_mps,wz_rad_s,wheel_left_actual_rad_s,wheel_right_actual_rad_s,wheel_left_target_rad_s,wheel_right_target_rad_s,q0,q1,q2,q3,q4,q5,dq0,dq1,dq2,dq3,dq4,dq5,effort0,effort1,effort2,effort3,effort4,effort5,safety_status,note"
+summary_matches_csv,diag,True,True,PASS,
+csv_flush_success,diag,True,True,PASS,
+csv_close_success,diag,True,True,PASS,
+finalize_status,diag,FINALIZED,FINALIZED,PASS,
+integrity_status,diag,PASS,PASS,PASS,
+written_arm_ticks,diag,2414,2414,PASS,
+duplicate_arm_ticks,diag,0,0,PASS,
+step_index_unavailable,diag,0,0,PASS,
+csv_rows_vs_summary,diag,2480,2480,PASS,
+arm_tick_join,plan_0001,821,821,PASS,missing=0 extra=0 first=1 last=821
+arm_tick_join,plan_0002,823,823,PASS,missing=0 extra=0 first=822 last=1644
+arm_tick_join,plan_0003,770,770,PASS,missing=0 extra=0 first=1645 last=2414
+arm_ticks_total,diag,2414,2414,PASS,
+behavior_positions,on_vs_off,identical,identical,PASS,"0.019924012258237964,0.01449562625113897"
+behavior_arm_ticks,on_vs_off,identical per action,identical,PASS,"plan_0001:821,plan_0002:823"
+physics_steps_not_added,on_vs_off,same arm ticks,on=2414 off=1644,PASS,
+diagnostics_disabled_no_summary,off_run,True,True,PASS,
+diagnostics_disabled_marker,off_run,DIAGNOSTICS_DISABLED,DIAGNOSTICS_DISABLED,PASS,

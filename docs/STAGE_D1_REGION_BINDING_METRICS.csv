@@ -1,0 +1,4 @@
+run,steps,views,views_region_bound,region_index_rows,region_unmapped_patches,decision_region_copies,views_with_identity,candidate_pool,chosen_true,chosen_false,chosen_null,integrity
+A_region_off,3,144,0,0,,0,0,216,3,0,0,COMPLETE
+B_region_on,3,144,144,48,33,3,144,216,3,0,0,COMPLETE
+baseline_12step,12,576,0,0,,0,0,864,10,1,1,COMPLETE

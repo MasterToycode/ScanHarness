@@ -1,0 +1,35 @@
+# M4-3.2 Stage D1 — SHA256 manifest
+# generated 2026-11-22; paths relative to project root
+manifest_id = m4-3.2-d1.sha256.1
+frozen_scope = 47 FROZEN + MANIFEST + Attestation + 74 archives (unchanged)
+frozen62 = 62 files, changed=1 (m2b/platform/isaac_sim.py, R5.1 authorized exception), missing=0, added=0
+frozen47 = 13/14 PASS (C13 expected FAIL: production-code immutability is a Batch-1-time invariant)
+manifest_sha256 = 49a369dcbe9b266e81bc97e352f4585ea1ac537956106cfb81b7ff95397853c8
+
+d75017acda7869af1b342005b8ead1ceea23c0570a42390d003fc57d1893971e     15088  docs/STAGE_D1_IMPLEMENTATION_REPORT.md
+4418eca3bc1c29311ebc18330404a55110250cca14b1ae576acff4e9a6d9cc30     11165  docs/STAGE_D1_DATA_CONTRACT_AUDIT.md
+36d6180043bdb0cfc90fbe80d86e1e916257b3a7a7aa8fb32691afc54e904bda      5783  docs/STAGE_D1_BASELINE_COMPARISON.md
+7dea3943b422332d2afbab27eb4d6ff5cb0bf1b4572ad4b7e89d797d115cf4de       338  docs/STAGE_D1_REGION_BINDING_METRICS.csv
+f2ef385245f17d6223e822a258d4c194fbce2ffa73726718a385dd48b52e7790       272  docs/STAGE_D1_FEASIBILITY_GATE_METRICS.csv
+302f365e4cdedcf81557959361281a83f6ebe79755da189a78c91a036c514a0d       269  docs/STAGE_D1_EXPERIENCE_LEDGER_AUDIT.csv
+436418b641a760a9da13cce2d75874bdcebe61d1af5007fee6cd9bcd4fa81e80       892  docs/stage_d1_logs/red_integration.log
+627942ff245c643c188c429bfee5a643582d52e512f1f0632dfcb317affcc3a0      1349  docs/stage_d1_logs/green_integration.log
+7ceb98082b00e69b6d0ab1df5dcf6ac487cfbd3449d310bff3653e5b2e8e5c8b      2631  docs/stage_d1_logs/full_suite_final.log
+b09859dfe8e847b72cb57d7a8b517172e550487b61c480fa9e534e9a431fe922       133  docs/stage_d1_logs/frozen62_final.log
+3fd7e45f4095325ad595ec8e1f5ca5f35c92ddd6fdc095a9772ccc4431537386       959  docs/stage_d1_logs/freeze47_final.log
+18bf9e38bac7fd60af656dd540cc0c3775fcfa85d1422841e915d24d76a426fc    136883  agent_harness/scan_loop_v2.py
+b5ebd66d51bcc51b11ffe1c2b9133903967115002e3e355d42ca82e25f3a0d3d     35871  agent_harness/decisions.py
+22141c1f8d2ba12fa78ec2aca5549d7fbee05c7e092fb16d9210b151c67d3bdd     66131  agent_harness/world/snapshot.py
+52bded0d504300975ba86c340406ffe19468329d46c5aebfcdd7498ac1d7e2e2     37607  agent_harness/world/session.py
+afaddb34021084377a623c8eaa3d1c676f5e3a38553a95cee5752dde7fbaa649     18692  agent_harness/viewpoint_manager.py
+dad509e4c478dc47c82e8540ad462af5f8a44684601320926c15d768034effd6     24627  agent_harness/policies_v2.py
+526d400e2e264e2465f32dbf4d6e9b5a6467e7dc0524e068f2ade42b1b54b164     58588  agent_harness/recording/step_recorder.py
+45e257d155498f0e41f83245802fe2a70c6a61141669eaf1fb0285985028adcd      6155  agent_harness/recording/atomic.py
+8683ea57d3e19052004a83057c5dcec6ce4c4027aa45cc527349a3365a911f70     42141  agent_harness/experience_ledger.py
+3481cb1075760471867917458944818e50ea9ebd22ca69218021e429b6094fb8      9836  agent_harness/versioning/pool.py
+b7bd00f21e80561229db8db4b20238e68279e09a2598289374d21f2bdb1125d7     27871  scripts/run_m3_2_2_episode.py
+d40d49aa3224427c97542e108c2329ab8c0d7b7b6fbbbf1b5bea38d5aca92582     17927  tests/test_m4_3_2_d1_region_candidate.py
+8fbd28adf57ed35717d0bfca285c12a2c2a516d605adeb38dab29ef9a9380e36     10231  tests/test_m4_3_2_d1_feasibility_gate.py
+1be08bd32ae7f81632608344d6a60c72b8d00a742a68cbcc226fdaf662194d04     21541  tests/test_m4_3_2_d1_experience_ledger.py
+ceac57a28507250039a848b36aca07a685f747c6cab0c408ef96d1238020f5cc     12455  tests/test_m4_3_2_d1_loop_integration.py
+da0b7faf035dc56d57659bf4313683d6771242c1817cf9c3a447b0fb1f2fbc99     44364  CLAUDE.md

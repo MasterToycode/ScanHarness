@@ -1,0 +1,44 @@
+# M2-A.2: S=3 aircraft, UR10e wrist camera, three views.
+# The robot base is repositioned between the left/top and right groups; this is
+# a fixed-base workcell re-placement, not a mobile chassis.
+[scan]
+usd = "assets/aircraft_fuselage_s3.usd"
+gt = "assets/aircraft_fuselage_s3_gt.obj"
+runs_root = "runs"
+label = "m2a2"
+resolution_width = 320
+resolution_height = 240
+steps = 900
+limit_views = 3
+
+[robot]
+usd = "D:/isaac/sim62/Lib/site-packages/isaacsim/exts/isaacsim.asset.transformer.rules/data/tests/ur10e/configuration/ur10e_physics.usd"
+urdf = "D:/isaac/sim62/Lib/site-packages/isaacsim/extsDeprecated/isaacsim.robot_motion.motion_generation/motion_policy_configs/universal_robots/ur10e/ur10e.urdf"
+camera_mount_m = [0.0, 0.0, 0.08]
+
+[[views]]
+name = "left"
+eye = [0.0, -1.25, 0.55]
+target = [0.0, 0.0, 0.13]
+up = [0.0, 0.0, 1.0]
+base = [0.0, -1.65, 0.0]
+
+[[views]]
+name = "top"
+eye = [0.0, 0.0, 1.00]
+target = [0.0, 0.0, 0.13]
+up = [0.0, 1.0, 0.0]
+base = [0.0, -0.70, 0.0]
+
+[[views]]
+name = "right"
+eye = [0.0, 1.25, 0.55]
+target = [0.0, 0.0, 0.13]
+up = [0.0, 0.0, 1.0]
+base = [0.0, 1.65, 0.0]
+
+[visualization]
+local_prim = "/World/Visualization/LocalPointCloud"
+fused_prim = "/World/Visualization/FusedPointCloud"
+point_size_m = 0.004
+max_display_points = 300000

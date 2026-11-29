@@ -1,0 +1,241 @@
+# M3-1 Agent Harness configuration.
+#
+# The harness is an *optional* layer beside the M2-B4 scan stack.  Loading this
+# file and wrapping the simulator is the only way it can affect an episode; the
+# legacy entry point (scripts/run_m2b3_episode.py) never reads it.
+#
+# Invariants
+# ----------
+# * `enabled: false` here, or `--harness off` on the command line, reproduces
+#   the M2-B4 object graph byte for byte (no memory dir, no trace, no belief).
+# * `memory_root` must stay a relative path inside the repository.
+# * Ground truth is never referenced by any section: belief, completion and
+#   tools read only map-derived data plus the observation bundle.
+
+agent_harness:
+  enabled: true
+  memory_root: agent_memory
+
+  # Which action source is recorded in the trace.  This does not change the
+  # policy: the policy is still chosen by scripts/run_m3_agent_episode.py.
+  # one of: legacy_greedy | fixed | mock_agent | external_agent
+  policy_type: legacy_greedy
+
+  # Region grid profile: "fuselage" (longitudinal x azimuth sectors) or
+  # "generic" (uniform 3-D grid).  Regions are frozen from the observed
+  # surface bbox after the first fused frame -- never from ground truth.
+  region_profile: generic
+
+  # Write a Level-2 global-map snapshot every N fused observations, plus one
+  # final snapshot when the episode ends.  Each snapshot carries the full belief
+  # arrays, so N is a disk/robustness trade-off: 1 keeps every version but costs
+  # tens of MB per frame on the real map resolution.
+  snapshot_every_n_observations: 5
+
+  # ---------------------------------------------------------------- modules
+  belief_map:
+    enabled: true
+    # Independent copy of the legacy semantics; must match the simulator's
+    # MapSpec so belief counters and n_surface_new are directly comparable.
+    min_dirs: 2
+    min_angle_deg: 35.0
+
+  persistent_memory:
+    enabled: true
+    # Store rgb/depth/target_mask as compressed npz under
+    # <memory_root>/episodes/<episode_id>/observations/<observation_id>/.
+    save_arrays: true
+    # Append-only JSONL log of every agent-state checkpoint.
+    keep_state_log: true
+
+  agent_state:
+    enabled: true
+    # Persist a checkpoint after every fused observation (crash-safe resume).
+    checkpoint_every_observation: true
+
+  observation_builder:
+    enabled: true
+    # The only pose source allowed for mapping: the simulator's actual FK pose.
+    pose_source: sim_actual_fk
+
+  global_viewpoint:
+    enabled: true
+    # M3-1 ships the contract and a wrapper around the existing local NBV pool.
+    # No global planner is implemented; source is labelled "legacy_local_pool".
+    provider: legacy_local_pool
+
+  completion_controller:
+    enabled: true
+    # The controller may only *propose* a stop.  The platform runner keeps sole
+    # authority over terminating the episode.
+    allow_stop_complete: false
+
+  # M3-2 quality / exploration evidence (completeness, geometric reliability,
+  # surface + free-unknown frontiers, unexplored view directions, candidate
+  # potential).  OFF by default: enabling it adds read-only metrics beside the
+  # belief map and changes neither fusion nor motion nor the M2-B4 demo.
+  reconstruction_evidence:
+    enabled: false
+    # World-aligned surface patch size in metres (ids stay stable across maps).
+    patch_size_m: 0.15
+    # Upper bound on per-patch detail in one snapshot; scene aggregates always
+    # cover every patch.
+    max_patches: 256
+    # Compute geometric reliability (cross-view depth residual, point-to-plane,
+    # incidence, distance, local plane stability) from the last N fused frames.
+    reliability: true
+    history_observations: 6
+    # Persist every snapshot under <memory_root>/episodes/<episode_id>/evidence/
+    # as a versioned sidecar; no second point cloud is ever written.
+    persist_sidecar: false
+
+  # ------------------------------------------------------- M3-2 batch 2
+  # Global candidate generation from evidence patches/frontiers (no fixed
+  # candidate book).  OFF by default: the M2-B4 runner and the M3-1 harness
+  # never construct it.
+  candidate_provider:
+    enabled: false
+    max_candidates: 72
+    max_seeds_per_target: 12
+    max_feasibility_checks: 48
+    # Vertical FOV of the real 240x320 camera; the loop overrides it from the
+    # frame intrinsics when one is available.
+    fov_deg: 58.7
+    # LEGACY, and dead: nothing loads this key.  Standoffs now come from
+    # standoff_relative_k * observed object extent (clamped 0.30..0.90), because a
+    # fixed 0.45 m is 0.26x a 1.72 m fuselage and 1.22x a 0.37 m mug.  Kept only so
+    # an older reader does not silently lose the numbers; set
+    # --standoff-relative-k 0 to fall back to a fixed list (0.45, 0.60).
+    standoff_candidates_m: [0.45, 0.60, 0.75]
+    eye_height_deltas_m: [-0.08, 0.0, 0.10, 0.22]
+    azimuths: 8
+    # Matches CandidateGenerationConfig default (agent_harness/candidates.py).
+    # Keep at 0.05: 0.5 lets free-unknown gain dominate and the model keeps
+    # picking overview views instead of surface views.
+    free_unknown_weight: 0.05
+
+  # Motion execution.  "legacy" is the contract-only backend; "isaac_m2b4_wired"
+  # drives the unmodified M2-B4 chain (base planning -> A* -> IK -> arm).
+  motion_backend:
+    enabled: false
+    backend: legacy
+    max_position_error_m: 0.10
+    require_arm_reached: true
+    require_valid_observation: true
+
+  # Independent stop authority.  All thresholds are initial engineering
+  # parameters, not calibrated values.
+  stop_guard:
+    enabled: true
+    min_completeness_score: 0.75
+    min_reliability_score: 0.60
+    max_undone_surface_fraction: 0.10
+    max_unexplored_direction_fraction: 0.15
+    max_unreliable_patch_fraction: 0.10
+    max_surface_frontier_voxels: 200
+    max_free_unknown_frontier_voxels: 5000
+    max_best_candidate_gain_below: 5.0
+    # 2 was too eager for the batch-2 motion chain (two transient base
+    # failures abort a 12-step episode); 3 keeps one retry of headroom while
+    # still stopping a broken chain.  Engineering parameter, not calibrated.
+    max_recent_failures: 3
+
+  # The live loop replaced the platform runner for batch-2 experiments.
+  decision_loop:
+    enabled: false
+    max_steps: 12
+    max_consecutive_failures: 3
+    max_non_moving_steps: 4
+    fuse_after_execution: true
+    fallback_policy: legacy_greedy
+
+  # Per-round decision JSON goes to <episode>/decisions/round_NNN.json.
+  decision_logging:
+    enabled: true
+    format: json
+    directory: decisions
+
+  # ------------------------------------------------------- M3-2.2 world model
+  # Three separate layers (target reconstruction / global environment / robot &
+  # sensor).  OFF by default: nothing reads these sections unless the v2 loop is
+  # constructed by scripts/run_m3_2_2_episode.py.
+  world_model:
+    enabled: false
+    # Per-layer truncation; aggregates always cover every patch/frontier.
+    max_regions: 12
+    max_frontiers: 24
+    max_patches: 24
+
+  # Frozen ScanStateSnapshot (the only thing a VLM ever sees).
+  scan_state:
+    enabled: false
+    max_patches: 24
+    max_frontiers: 24
+    max_candidates: 48
+    max_history: 8
+    # Render PNG attachments (rgb / depth / point cloud views / heatmaps /
+    # environment top-down / candidate distribution).  Adds matplotlib work per
+    # snapshot; keep off unless a vision model consumes them.
+    attachments: false
+
+  # Independent decision validation and stop authority wiring.
+  decision:
+    enabled: false
+    # strict rejects unknown extra keys and any control fields.
+    validator: strict
+    require_feasible_candidate: true
+    # shadow records guard reports only; budget enforces budget stops; enforce
+    # additionally lets the guard veto completion and terminate on failures.
+    stop_guard_mode: enforce
+
+  # Session persistence: one directory per episode with manifest link checks.
+  session:
+    enabled: false
+    root: runs/m3_2_2
+    record_environment_npz: true
+
+  # M4-2.2A experiment persistence: unified per-step record (sensor / robot /
+  # reconstruction / environment / decisions / motion) plus episode-scoped
+  # versioned map checkpoints and a content-level session verifier.
+  # Off by default: the M4-2 loop then behaves exactly as before.
+  recording:
+    enabled: false
+    root: agent_memory
+    record_steps: true
+    # Full map checkpoint every N versions; deltas in between.
+    checkpoint_every: 5
+    integrity_check: true
+
+  # M4-2.2B observation-quality estimator: per-frame sensor gate breakdown,
+  # local geometric quality, cross-view consistency and a sparse reliability
+  # memory.  Off by default: when disabled the loop runs exactly as in M4-2.1.
+  observation_quality:
+    enabled: false
+    # Same patch grid as the evidence layer so reliability joins 1:1 with
+    # evidence patches (no second spatial index).
+    patch_size_m: 0.15
+    sample_stride: 4
+    max_points: 6000
+    k_neighbors: 16
+    density_radius_m: 0.05
+    cross_view: true
+    store_reliability: true
+
+  # M4-2.2C multi-resolution reconstruction (coarse + fine).  Experimental and
+  # off by default; the existing single-resolution Target Map stays canonical.
+  multiresolution:
+    enabled: false
+    coarse_res_m: 0.08
+    fine_res_m: 0.02
+    adaptive: true
+    max_fine_patches: 64
+
+  trace:
+    enabled: true
+    # <memory_root>/episodes/<episode_id>/trace.jsonl, append-only.
+    format: jsonl
+
+  policy:
+    enabled: true
+    # Informational only: the actual policy comes from --policy.
+    type: legacy_greedy

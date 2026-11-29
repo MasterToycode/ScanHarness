@@ -1,0 +1,443 @@
+{
+  "audited_on": "2026-11-20",
+  "repository_identity": null,
+  "reason": "No .git; hashes bind current local bytes, not a fabricated commit.",
+  "vlm_input": "Current serializer on recorded snapshot, offline reconstructed; not captured historical HTTP conversation.",
+  "files": [
+    {
+      "path": "agent_harness/belief.py",
+      "bytes": 43066,
+      "sha256": "f869d928bee0b1f3407d55473b6a0f020d2dd9d64c325241e0636b5d156e09ac"
+    },
+    {
+      "path": "agent_harness/candidates.py",
+      "bytes": 48888,
+      "sha256": "a2b21447a0dd077dbe4c9d93a09bb318731ba58737a28725655073413978e196"
+    },
+    {
+      "path": "agent_harness/decisions.py",
+      "bytes": 34762,
+      "sha256": "60b78db690670681cc10e7fd747c527344aa9a2d2693087c59cc26835cfe1082"
+    },
+    {
+      "path": "agent_harness/evidence/completeness.py",
+      "bytes": 28979,
+      "sha256": "7f62a8a0a4364d116f534887d254f8681eda2958859d614703b1988c041c9ad5"
+    },
+    {
+      "path": "agent_harness/evidence/contracts.py",
+      "bytes": 23748,
+      "sha256": "0897703c3c1c81716c96c7e2282d93b89efe1c11b8ed983892ad726eac806372"
+    },
+    {
+      "path": "agent_harness/evidence/exploration.py",
+      "bytes": 45698,
+      "sha256": "b5c7fb9630b1367c852c8868f0a7904c517d4c7a0893b2e96c621f2e740d3eb6"
+    },
+    {
+      "path": "agent_harness/evidence/reliability.py",
+      "bytes": 51313,
+      "sha256": "6b5566d433c9e9fa2e87a229f41e60d49829a3e79128a394a28a67964161a2d4"
+    },
+    {
+      "path": "agent_harness/global_planner/compiler.py",
+      "bytes": 12941,
+      "sha256": "103200c69aaf68c13e5157dfbe3e8c918381e042f679867fc38d5b92076a3ebc"
+    },
+    {
+      "path": "agent_harness/global_planner/contracts.py",
+      "bytes": 18218,
+      "sha256": "f4948cc4d6604f6f1f70dff543f4cdcaf55f9a6eb40646310ebcd273bde0cb25"
+    },
+    {
+      "path": "agent_harness/global_planner/policy.py",
+      "bytes": 9687,
+      "sha256": "d5178b7b91110c05a62d4a869aba9580fd7793ae4c2df6187ffe1cf273f96561"
+    },
+    {
+      "path": "agent_harness/harness.py",
+      "bytes": 31678,
+      "sha256": "43580ae041e9ed49beab6402331dd4f3adcd50cf26c096e44b551b3b0be19268"
+    },
+    {
+      "path": "agent_harness/memory.py",
+      "bytes": 31639,
+      "sha256": "e92f7de4c182d70c33ba0fc934d705e7b04aaa8be591142c1a1ea0536ef335a0"
+    },
+    {
+      "path": "agent_harness/multires/contracts.py",
+      "bytes": 10196,
+      "sha256": "47a209ad70972d57e46de5611acdbe2f18ba9685856711fcad2d0b8de2267e7e"
+    },
+    {
+      "path": "agent_harness/multires/map.py",
+      "bytes": 48334,
+      "sha256": "5f2449c5e806cb5099c0f42bf320f19cd03f54b3a2887a8539848b53a1bed839"
+    },
+    {
+      "path": "agent_harness/multires/online.py",
+      "bytes": 3418,
+      "sha256": "508328f97640d595638e4d4f5a48992d51f5edd072381af3a652f48d825eebc6"
+    },
+    {
+      "path": "agent_harness/plugins.py",
+      "bytes": 11995,
+      "sha256": "481d162f460e2ad8bed496f5215c9e77eee20da00d82e45568a35e99b725dbd6"
+    },
+    {
+      "path": "agent_harness/prompts/global_reconstruction_v1.md",
+      "bytes": 6760,
+      "sha256": "ae2d4de3fe5d26f75c70ef0adcbc1ede27251bbdcb7816df21bb28ad9bc9c05a"
+    },
+    {
+      "path": "agent_harness/quality/contracts.py",
+      "bytes": 16332,
+      "sha256": "c346523844bc7dbefe55e33019118f776d2fe176a17f51fb5e61186983c56751"
+    },
+    {
+      "path": "agent_harness/quality/crossview.py",
+      "bytes": 17031,
+      "sha256": "f927f095c7815950abf51ca9cb26595134c5a0532aa164abcee693525304b7c8"
+    },
+    {
+      "path": "agent_harness/quality/geometric.py",
+      "bytes": 16418,
+      "sha256": "4aace26d6498734714da1b790f23835c6db2ee6ddefbe5468f3ab416b7ca0b3f"
+    },
+    {
+      "path": "agent_harness/quality/pipeline.py",
+      "bytes": 14820,
+      "sha256": "ce178063e720bf768a121f1f536c9047cbffd1986e8e3b588e6f5df949f7ee78"
+    },
+    {
+      "path": "agent_harness/quality/predicted.py",
+      "bytes": 27267,
+      "sha256": "ecd5754a72f70c637f0c1b25eadb43d491f97a4d515ad238c037c60745a433b4"
+    },
+    {
+      "path": "agent_harness/quality/reliability.py",
+      "bytes": 24502,
+      "sha256": "c27a8e64839f9f237e2bbc2a62e6f24b2f4976062f960b75e2430bc59edba55d"
+    },
+    {
+      "path": "agent_harness/quality/sensor.py",
+      "bytes": 7096,
+      "sha256": "17123afa64706cd22c9427a89cb88beec927799fae731b4c6416927c64d3ec51"
+    },
+    {
+      "path": "agent_harness/recording/map_store.py",
+      "bytes": 37963,
+      "sha256": "c201ac3b068bba723597ac99ab0188d1b29ee0f62ea497f573864f373ea37072"
+    },
+    {
+      "path": "agent_harness/recording/step_recorder.py",
+      "bytes": 58117,
+      "sha256": "68a990e5808953da2c09a1cde8a0f18d82d71d7e8aed8f5deb21aa50ee5d5d2a"
+    },
+    {
+      "path": "agent_harness/scan_loop_v2.py",
+      "bytes": 75309,
+      "sha256": "e4265f146732959af41b80218094c13b5bb7266af1e3114fb0a85a201a39f253"
+    },
+    {
+      "path": "agent_harness/state.py",
+      "bytes": 13105,
+      "sha256": "05de99b49ab0930c32f21c3543927664276c90b7c9880f3bc0a7145be16d0bea"
+    },
+    {
+      "path": "agent_harness/stop_guard.py",
+      "bytes": 25808,
+      "sha256": "efe8fc6550bac83b78f1f150aa95d7b5f9ac195ea00077981af645266eb17524"
+    },
+    {
+      "path": "agent_harness/vlm_live.py",
+      "bytes": 69789,
+      "sha256": "9f7916acbd84ce5e350e90a24b90596dae99eebcf66750ff14c53fc67631bbc8"
+    },
+    {
+      "path": "agent_harness/world/env_map.py",
+      "bytes": 20947,
+      "sha256": "5bddcf3ed633cba0f7d29879803dcf3b8a4399f6271e2bc83f9636aa7ffccfb2"
+    },
+    {
+      "path": "agent_harness/world/multires_adapter.py",
+      "bytes": 4588,
+      "sha256": "9b8ef22b4e152f82dc678ad8c5acb1e4dc183972e6d6aa93f3d173779872cb25"
+    },
+    {
+      "path": "agent_harness/world/session.py",
+      "bytes": 36949,
+      "sha256": "64e46a5f39bca24d36fa846c96dbb85700a57b5d1902e2f02ed8e5838bbf6630"
+    },
+    {
+      "path": "agent_harness/world/snapshot.py",
+      "bytes": 63071,
+      "sha256": "97a386e5941361d4d75c6c7c41683a1e5dfcee8ab799d0981b53fae4474f3035"
+    },
+    {
+      "path": "agent_harness/world/types.py",
+      "bytes": 15996,
+      "sha256": "0484b32a4548e0ce69e7fc53d5a59425e683bd0af211c7b7b15eed5f66debb68"
+    },
+    {
+      "path": "agent_harness/world/world_state.py",
+      "bytes": 6535,
+      "sha256": "7b657f3000de54a93b576135582f9b7fe44b6ef5b3ba41eb3b08bdd7cc2d874c"
+    },
+    {
+      "path": "agent_memory/episodes/m4_2_2a_isaac3b_20261119_011549/agent_state.json",
+      "bytes": 13519,
+      "sha256": "959f5e657d0abd77feb55760459f6ddc29230afd6ceefbc727f915f50161dbb0"
+    },
+    {
+      "path": "assets/aircraft_fuselage/processed/ground_truth_metadata.json",
+      "bytes": 3059,
+      "sha256": "64d44a96d6e220bf4f67641fb523b6bd41e88984e0bd5c8ae4e597deaf61190e"
+    },
+    {
+      "path": "assets/aircraft_fuselage_s3_gt.json",
+      "bytes": 607,
+      "sha256": "8909cbcb93c0d7d0ccefce0b0ccc914f1d55f57bdf3368672989058887113338"
+    },
+    {
+      "path": "configs/m3_agent.yaml",
+      "bytes": 9133,
+      "sha256": "85da72354db1d0838dd8cdf687d13356cab28f6ff9da6cc0e9fd79c82f4d0bfa"
+    },
+    {
+      "path": "docs/harness_atlas/evidence/maps_state.json",
+      "bytes": 53547,
+      "sha256": "2638389ec566ed154475a8162f393f4a6831c70dddfdb7d58496a3f0afd83ab7"
+    },
+    {
+      "path": "docs/harness_atlas/evidence/quality.json",
+      "bytes": 18525,
+      "sha256": "a7f945a102f1a2ad7d28dc3677f2aa202587d20ba0d3922d5056763c24003fac"
+    },
+    {
+      "path": "docs/harness_atlas/samples/model_output.json",
+      "bytes": 7370,
+      "sha256": "183805864b375500daebef42209a38911b47b52a2652fe4ee7b6fe743d433241"
+    },
+    {
+      "path": "docs/harness_atlas/samples/raw_api_response.json",
+      "bytes": 7294,
+      "sha256": "3c98811d29db3c6533f289287d2dd38f55b8a476cb8d1e05c59f5925a34114fd"
+    },
+    {
+      "path": "docs/M4_2_2B_EXPERIMENT_REPORT.md",
+      "bytes": 5533,
+      "sha256": "51658df98f0edc5fdf0b5319f12e88243a053fcd9eff84c573138bae72b4f00b"
+    },
+    {
+      "path": "m2b/mapping/target_env.py",
+      "bytes": 12732,
+      "sha256": "ed1f1f97dde5353137b1dcdd992d94472b6ad9dbab1ca4ffc5939377dd5b9098"
+    },
+    {
+      "path": "m2b/mapping/voxel_map.py",
+      "bytes": 20024,
+      "sha256": "8f688f494f5dcb1563df391baa87ab01d74cc34c7638dcd9b1510235a9e4dbd0"
+    },
+    {
+      "path": "m2b/platform/isaac_sim.py",
+      "bytes": 68321,
+      "sha256": "79e9637afae9ad250ef9cbde63592ab89116c1a3821fddb41bbcb8c34a163062"
+    },
+    {
+      "path": "m2b/platform/quality.py",
+      "bytes": 7327,
+      "sha256": "eac8ebea0e43db7c68a036d7c95235f6d450f4b70fee1059e64e8c1a399f513a"
+    },
+    {
+      "path": "m2b/platform/runner.py",
+      "bytes": 7749,
+      "sha256": "bf74d318b31e1e7d964387746d47290a7021c58fd79e677d7174a3d959ba1701"
+    },
+    {
+      "path": "offline_eval/metrics.py",
+      "bytes": 16636,
+      "sha256": "261c0768d59491ba98bf9071613ed6cc8cb9c702e01b0c3be34e4c6ec79cdc57"
+    },
+    {
+      "path": "rgbd_recon/evaluation.py",
+      "bytes": 11872,
+      "sha256": "9c95477e47c777e8f8df56ac87d88d2ad8ff0e0812d454d1067d67bb1ba7b1d3"
+    },
+    {
+      "path": "rgbd_recon/geometry.py",
+      "bytes": 10144,
+      "sha256": "5cbb687ba28ad1d8cc566142fa0b4379393cd4b9a2a27862704b472867083b4a"
+    },
+    {
+      "path": "rgbd_recon/types.py",
+      "bytes": 8490,
+      "sha256": "6feb47c7ccd5388faa8de64eae1db417a9fe9e657aafcf1dcc0df450c0d7f612"
+    },
+    {
+      "path": "runs/m3_2_2/scan_session/run_m431_GT_A2_20261119_191030/m431_GT_A2_20261119_191030/decisions/int_decision_s000.json",
+      "bytes": 3254,
+      "sha256": "f7723d22a5624c0e540838a3f6a801693f10549d745ba2e8787d686caad283ad"
+    },
+    {
+      "path": "runs/m3_2_2/scan_session/run_m431_GT_A2_20261119_191030/m431_GT_A2_20261119_191030/execution_results/exec_step000.json",
+      "bytes": 14357,
+      "sha256": "edb07c3384e34d25b5da81ccd7bde108bd01bdaa8a565fbd0b1f84b9a1fbf38e"
+    },
+    {
+      "path": "runs/m3_2_2/scan_session/run_m431_GT_A2_20261119_191030/m431_GT_A2_20261119_191030/snapshots/snap_000_map0001.json",
+      "bytes": 464520,
+      "sha256": "2d9b0484150403c42fdcce551d7aa5dd3e876b281fc853d9408ec51b0efa1ce7"
+    },
+    {
+      "path": "runs/m3_2_batch2_1_r2/evaluation/ablation_eval.json",
+      "bytes": 36423,
+      "sha256": "114f050977ec7c476bcbdad0294a9f037ec509b90caf8616646e53ba492107a6"
+    },
+    {
+      "path": "runs/m4_2/m431_GT_A2_20261119_191030/vlm/step_000/attempt_00/candidate_distribution.png",
+      "bytes": 59738,
+      "sha256": "39602fdc081ca0feb6be71e64ccc6fa5d305cefb0353b87ad72f341b582b40a9"
+    },
+    {
+      "path": "runs/m4_2/m431_GT_A2_20261119_191030/vlm/step_000/attempt_00/completeness_heatmap.png",
+      "bytes": 47809,
+      "sha256": "c584452a291b6ad64e54edfe1b167a2702459cb5fbc5ace400c57d3233b05079"
+    },
+    {
+      "path": "runs/m4_2/m431_GT_A2_20261119_191030/vlm/step_000/attempt_00/frontier_distribution.png",
+      "bytes": 30046,
+      "sha256": "f16a7c5b0440afb8fb4c238c18b0f637f75ffbbbb6985fe973114086b1e6f067"
+    },
+    {
+      "path": "runs/m4_2/m431_GT_A2_20261119_191030/vlm/step_000/attempt_00/global_intent.json",
+      "bytes": 7477,
+      "sha256": "19be4ac720630aa475448d71d50801a3df2250600ec590949c03a0455d2d7656"
+    },
+    {
+      "path": "runs/m4_2/m431_GT_A2_20261119_191030/vlm/step_000/attempt_00/pointcloud_views.png",
+      "bytes": 26040,
+      "sha256": "8922ef20196327caf0258d214ab79289f520f5b5c071bea23a8aef535fee51b6"
+    },
+    {
+      "path": "runs/m4_2/m431_GT_A2_20261119_191030/vlm/step_000/attempt_00/request_log.json",
+      "bytes": 804,
+      "sha256": "8dffd04c0b18a762586ad32362933bd55a407d748798bf45a94845455958e1bc"
+    },
+    {
+      "path": "runs/m4_2/m431_GT_A2_20261119_191030/vlm/step_000/attempt_00/response_raw.json",
+      "bytes": 7294,
+      "sha256": "3c98811d29db3c6533f289287d2dd38f55b8a476cb8d1e05c59f5925a34114fd"
+    },
+    {
+      "path": "runs/m4_2/m431_GT_A2_20261119_191030/vlm/step_000/attempt_00/rgb.png",
+      "bytes": 116414,
+      "sha256": "1f2d9044d3aa4f6166c3087151eb6dd6a3c58fa973988ba79faae7654703aca6"
+    },
+    {
+      "path": "runs/m4_2/m431_GT_A2_20261119_191030/vlm/step_000/attempt_00/run_meta.json",
+      "bytes": 4204,
+      "sha256": "1f6f7eb1a9f6ff0f3a483a37b41e932dea542b528a7e09cb4e855c9ff47289a0"
+    },
+    {
+      "path": "runs/m4_2_1/C3_off36_surface.npz",
+      "bytes": 12226,
+      "sha256": "9933ac379f5594c23c0bda81d4fadfc597ba74a96d18df9d9a3f7c9e33dc368a"
+    },
+    {
+      "path": "runs/m4_2_2a/sessions/scan_session/run_m4_2_2a_isaac3b_20261119_011549/m4_2_2a_isaac3b_20261119_011549/maps/m4_2_2a_isaac3b_20261119_011549_64a4591b/index.json",
+      "bytes": 2738,
+      "sha256": "bf94ebf761efb902375e4e9da0931554da8ccff0e29cac287e604c81870b8a01"
+    },
+    {
+      "path": "runs/m4_2_2a/sessions/scan_session/run_m4_2_2a_isaac3b_20261119_011549/m4_2_2a_isaac3b_20261119_011549/maps/m4_2_2a_isaac3b_20261119_011549_64a4591b/target/target_v000002.npz",
+      "bytes": 22813,
+      "sha256": "adb33b57ec23b0eaac04dfd9d5e36229cd0d6e9979c4ef9929c3e86be064d15f"
+    },
+    {
+      "path": "runs/m4_2_2a/sessions/scan_session/run_m4_2_2a_isaac3b_20261119_011549/m4_2_2a_isaac3b_20261119_011549/maps/m4_2_2a_isaac3b_20261119_011549_64a4591b/target/target_v000003.npz",
+      "bytes": 9445,
+      "sha256": "d2a2d7af46f9ac5ab5834c982beab7a9d852fd4e0a480c56f5e3ec43de3f8efc"
+    },
+    {
+      "path": "runs/m4_2_2a/sessions/scan_session/run_m4_2_2a_isaac3b_20261119_011549/m4_2_2a_isaac3b_20261119_011549/steps/step_0000/reconstruction/delta.npz",
+      "bytes": 5173,
+      "sha256": "22f9ed4270a8535052ab76ee4c610bdcdc6909e95a67b93fe1c2beb54093cd04"
+    },
+    {
+      "path": "runs/m4_2_2a/sessions/scan_session/run_m4_2_2a_isaac3b_20261119_011549/m4_2_2a_isaac3b_20261119_011549/steps/step_0000/reconstruction/map_before.npz",
+      "bytes": 19787,
+      "sha256": "67cce6561aac8391bba19dec457124e31734e5abb5f222ea4b83dabd11b17dcf"
+    },
+    {
+      "path": "runs/m4_2_2a/sessions/scan_session/run_m4_2_2a_isaac3b_20261119_011549/m4_2_2a_isaac3b_20261119_011549/steps/step_0000/sensor/observation.npz",
+      "bytes": 207628,
+      "sha256": "ece548ebb7604a15c44bf3002b08e7fc8711c3da6d9230ceeb0b26555048db63"
+    },
+    {
+      "path": "runs/m4_2_2a/sessions/scan_session/run_m4_2_2a_isaac3b_20261119_011549/m4_2_2a_isaac3b_20261119_011549/world_states/world_s0000.json",
+      "bytes": 33068,
+      "sha256": "656ad53bd356844f0508bc079d0dacb4281e0cb50c5f9ac4629d30cc101ba052"
+    },
+    {
+      "path": "runs/m4_2_2b/quality/run6/report.json",
+      "bytes": 241938,
+      "sha256": "616a88fb52e9cdebfd291fbdc9c91db016a8710338991697dc302789927cf450"
+    },
+    {
+      "path": "scripts/build_aircraft_blend.py",
+      "bytes": 9818,
+      "sha256": "6fe24d755683d69d7a13b8a90f15d1ecf82a09580502825675e561cae2a820ef"
+    },
+    {
+      "path": "scripts/build_aircraft_gt.py",
+      "bytes": 10462,
+      "sha256": "42011467fd103a915c464e1af60dbc82a0e6697d111d4f420b9085f6e2c636eb"
+    },
+    {
+      "path": "scripts/build_aircraft_s3_gt.py",
+      "bytes": 1347,
+      "sha256": "bf8eb163225cebc35a0a470c48459fe6f3235af999b7b3d8eeea75dd47d9b4f3"
+    },
+    {
+      "path": "scripts/build_aircraft_s3_usd.py",
+      "bytes": 4999,
+      "sha256": "bcc89f2f3eb159b74d11156678592657c9e8134554533dbff30799d25830ba0d"
+    },
+    {
+      "path": "scripts/compare_batch2_policies.py",
+      "bytes": 18140,
+      "sha256": "e006d5f5e01885f7e459cb7aa38e26e285e0d251f6d65018f2c6fd0a93db11c5"
+    },
+    {
+      "path": "scripts/convert_aircraft_usd.py",
+      "bytes": 3672,
+      "sha256": "6e786e3ab34ecf26200eb9385cdd5a43ae9225768f9d574d0cadba5f13486e36"
+    },
+    {
+      "path": "scripts/evaluate_batch2_1_ablation.py",
+      "bytes": 26392,
+      "sha256": "3859daaa6c58e5284a65546ad9057d3fd258d5dc920895cccaaa38fbf440c378"
+    },
+    {
+      "path": "scripts/run_m3_2_2_episode.py",
+      "bytes": 16306,
+      "sha256": "26eef06d045d93c88fe37b32d8ba453eec28b36a8739b88bf7237e1b33aba932"
+    },
+    {
+      "path": "scripts/run_m4_2_2b_quality_experiment.py",
+      "bytes": 23160,
+      "sha256": "483d6efd7fc5e8bf49412510efc1ac515a66154197061acbacd101a587ce081b"
+    },
+    {
+      "path": "scripts/run_m4_2_live_scan.py",
+      "bytes": 33926,
+      "sha256": "b0798c554caec2a35bddd2a4e71d36a8142221eed31977fda5a2aeef9ede4f7f"
+    },
+    {
+      "path": "visualization/live_scan_overlay.py",
+      "bytes": 2500,
+      "sha256": "278707559277f61c8f0253f1cc35cd5d93242bf165b5a7a073d94d36396a03e1"
+    }
+  ]
+}

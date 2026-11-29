@@ -1,0 +1,74 @@
+{
+  "action": {
+    "blocked_reason": null,
+    "candidate_id": "gc_pool_m2b1_section_x+0.00_s-1",
+    "expand_reason": null,
+    "failed_candidate_ids": [],
+    "motion_cost": 0.7940020147826892,
+    "recovery_conditions": [],
+    "requested_view_directions": [],
+    "suggested_camera_pose_world_optical": null,
+    "target_frontier_ids": [],
+    "target_patch_ids": [
+      "p_13_10_6"
+    ],
+    "target_region_ids": [
+      "fus_x1_zp",
+      "fus_x1_yp_zp",
+      "fus_x0_zp"
+    ],
+    "type": "SELECT_VIEW"
+  },
+  "agent_name": "global_vlm[off]",
+  "based_on": {
+    "evidence_version": 1,
+    "map_version": 1,
+    "snapshot_id": "snap_000_map0001"
+  },
+  "capability_notes": [],
+  "confidence": null,
+  "decision_id": "int_decision_s000",
+  "episode_id": "m431_GT_A2_20261119_191030",
+  "evidence_refs": [
+    "completeness.completeness_score.aggregate",
+    "completeness.well_observed_patch_fraction.aggregate",
+    "completeness.direction_coverage.aggregate",
+    "exploration.undone_surface_fraction.aggregate",
+    "exploration.unexplored_direction_fraction.aggregate",
+    "reliability.unreliable_patch_fraction.aggregate",
+    "reliability.cross_view_depth_residual_m.aggregate",
+    "completeness.patch_p_10_10_6.completeness_score",
+    "reliability.patch_p_10_10_6.reliability_score",
+    "completeness.patch_p_10_10_6.support_observations",
+    "exploration.patch_p_10_10_6.undone_fraction",
+    "exploration.surface_frontier_voxels.aggregate"
+  ],
+  "reason": "The map is at step 0 with zero done voxels, est_coverage 0.0, well_observed_patch_fraction 0.0 and undone_surface_fraction 1.0, so the reconstruction is clearly INCOMPLETE. Two failure modes coexist: (a) a structural gap — the entire upper shell is boundary-only (all upper patches have one observation and undone_fraction 1.0, and six surface frontier bins report mean_undone_fraction 1.0); and (b) a quality problem — p_12_10_6 and p_13_10_6 are flagged unreliable with a single support observation. The structural gap blocks the task requirement (the object's top surface is the key structure), so it is prioritised, but the chosen view must also add an independent viewpoint to the unreliable patches rather than merely maximising predicted gain. Among feasible candidates, gc_pool_m2b1_section_x+0.00_s-1 targets p_13_10_6 (an unreliable upper patch) with the highest quality-adjusted gain (297.1) and a 0.55 m standoff, giving a close-range, high-quality second observation of the upper shell; ",
+  "reconstruction_assessment": {
+    "completeness": "insufficient",
+    "exploration_status": "unknown",
+    "geometry_reliability": "unreliable",
+    "structural_understanding": "uncertain"
+  },
+  "run_id": "run_m431_GT_A2_20261119_191030",
+  "schema_version": "m3-2.2.decision.1",
+  "stop_recommendation": false,
+  "validation": {
+    "checked": [
+      "format",
+      "snapshot_id",
+      "versions",
+      "candidate_exists",
+      "candidate_feasible",
+      "no_control_fields",
+      "evidence_refs",
+      "action_payload",
+      "stop_evidence",
+      "blocked_evidence"
+    ],
+    "fallbacks": [],
+    "issues": [],
+    "ok": true
+  },
+  "written_utc": "2026-11-19T11:11:33Z"
+}

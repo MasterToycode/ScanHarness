@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>面向具身扫描的三维重建与自主观测方法 · 课题组汇报</title>
+<style>
+  :root{
+    --paper:#fbfaf6;
+    --surface:#ffffff;
+    --ink:#1d2732;
+    --body:#394550;
+    --muted:#68737e;
+    --navy:#24425f;
+    --navy-soft:#e8eef3;
+    --warm:#8a6a45;
+    --line:#d9dee4;
+    --line-dark:#b9c2cb;
+    --serif:"Songti SC","STSong","SimSun","Noto Serif SC",Georgia,serif;
+    --sans:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Segoe UI",sans-serif;
+  }
+
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--body);
+    font-family:var(--sans);
+    font-size:17px;
+    line-height:1.8;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  a{color:var(--navy);text-decoration:none;border-bottom:1px solid rgba(36,66,95,.3)}
+  a:hover{border-bottom-color:var(--navy)}
+
+  .page{max-width:1180px;margin:0 auto;padding:0 40px}
+
+  /* ---------- header ---------- */
+  .site-head{
+    display:flex;justify-content:space-between;align-items:baseline;
+    padding:20px 0 16px;border-bottom:1px solid var(--line);
+    font-size:12px;letter-spacing:.08em;color:var(--muted);
+  }
+  .site-head .brand{color:var(--ink);font-weight:600}
+  .site-head .meta{text-align:right}
+
+  /* ---------- hero ---------- */
+  .hero{padding:84px 0 64px;border-bottom:1px solid var(--line)}
+  .eyebrow{
+    margin:0 0 20px;font-size:12px;letter-spacing:.16em;
+    color:var(--navy);font-weight:600;
+  }
+  h1{
+    margin:0;color:var(--ink);font-family:var(--serif);
+    font-size:clamp(38px,4.6vw,58px);line-height:1.22;
+    font-weight:600;letter-spacing:.01em;
+  }
+  .subtitle{
+    margin:24px 0 0;color:var(--muted);font-size:18px;line-height:1.7;
+    max-width:760px;
+  }
+  .byline{
+    margin:34px 0 0;padding-top:18px;border-top:1px solid var(--line);
+    display:flex;gap:28px;flex-wrap:wrap;
+    color:var(--muted);font-size:13px;
+  }
+  .byline strong{color:var(--ink);font-weight:600}
+
+  .abstract{
+    margin-top:46px;display:grid;grid-template-columns:1fr 1fr;
+    gap:34px;max-width:1040px;
+  }
+  .abstract p{margin:0;font-size:17px;line-height:1.95;color:var(--body)}
+  .abstract p:first-child::first-letter{font-family:var(--serif);font-size:1.5em;color:var(--navy)}
+
+  /* ---------- sections ---------- */
+  section{padding:68px 0;border-bottom:1px solid var(--line)}
+  .section-head{
+    display:grid;grid-template-columns:88px 1fr;gap:20px;
+    align-items:start;margin-bottom:34px;
+  }
+  .section-no{
+    font-family:var(--serif);font-size:13px;color:var(--warm);
+    letter-spacing:.12em;padding-top:8px;
+  }
+  h2{
+    margin:0;color:var(--ink);font-family:var(--serif);
+    font-size:clamp(26px,2.6vw,34px);font-weight:600;line-height:1.35;
+  }
+  .section-kicker{
+    margin:10px 0 0;color:var(--muted);font-size:14px;line-height:1.7;
+  }
+
+  h3{
+    margin:0 0 10px;color:var(--ink);font-family:var(--serif);
+    font-size:19px;font-weight:600;
+  }
+  p{margin:0 0 18px}
+  .lead{font-size:17px;line-height:1.95;color:var(--body);max-width:900px}
+
+  .split{display:grid;grid-template-columns:1.1fr .9fr;gap:52px;align-items:start}
+  .split-even{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:start}
+
+  /* ---------- question blocks ---------- */
+  .questions{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--line-dark)}
+  .question{padding:26px 26px 26px 0;border-right:1px solid var(--line)}
+  .question:last-child{border-right:0;padding-right:0}
+  .question .q-no{font-family:var(--serif);color:var(--warm);font-size:13px;letter-spacing:.1em}
+  .question h3{font-size:18px;margin-top:8px;margin-bottom:8px}
+  .question p{font-size:15px;line-height:1.85;margin:0;color:var(--body)}
+
+  /* ---------- equations / pipeline ---------- */
+  .formula{
+    background:var(--surface);border:1px solid var(--line);
+    border-left:3px solid var(--navy);padding:24px 30px;margin:26px 0;
+    font-family:"Cambria Math","Times New Roman",var(--serif);
+    font-size:20px;line-height:2.05;color:var(--ink);
+    overflow-x:auto;
+  }
+  .formula .small{font-family:var(--sans);font-size:13px;color:var(--muted);line-height:1.7;margin-top:10px}
+  .formula .eqn{white-space:nowrap}
+
+  .pipeline{
+    display:grid;grid-template-columns:repeat(5,1fr);gap:0;
+    margin:28px 0 18px;border:1px solid var(--line);
+    background:var(--surface);
+  }
+  .pipe-step{padding:18px 14px;border-right:1px solid var(--line);position:relative}
+  .pipe-step:last-child{border-right:0}
+  .pipe-step .n{font-family:var(--serif);font-size:12px;color:var(--warm);letter-spacing:.08em}
+  .pipe-step strong{display:block;color:var(--ink);font-size:14px;margin:6px 0 4px}
+  .pipe-step span{display:block;color:var(--muted);font-size:12px;line-height:1.6}
+
+  .notes{margin:20px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
+  .notes li{padding:13px 0 13px 22px;position:relative;font-size:15px;line-height:1.85;border-bottom:1px solid var(--line)}
+  .notes li::before{content:"";position:absolute;left:2px;top:21px;width:8px;height:1px;background:var(--navy)}
+  .notes b{color:var(--ink);font-weight:600}
+
+  /* ---------- architecture ---------- */
+  .arch{
+    display:grid;grid-template-columns:repeat(4,1fr);
+    border:1px solid var(--line-dark);background:var(--surface);margin:26px 0 12px;
+  }
+  .arch-col{padding:20px 18px;border-right:1px solid var(--line);min-height:170px}
+  .arch-col:last-child{border-right:0}
+  .arch-col .tag{font-size:11px;letter-spacing:.12em;color:var(--warm);font-family:var(--serif)}
+  .arch-col h3{font-size:17px;margin:8px 0 10px}
+  .arch-col p{font-size:13.5px;line-height:1.75;color:var(--body);margin:0}
+  .arch-col ul{margin:0;padding-left:16px;font-size:12.5px;line-height:1.7;color:var(--muted)}
+  .arch-col li{margin-bottom:3px}
+
+  /* ---------- figures ---------- */
+  figure{margin:24px 0 0}
+  figure img{display:block;width:100%;height:auto;border:1px solid var(--line);background:#111}
+  figcaption{margin-top:10px;color:var(--body);font-size:13.5px;line-height:1.75}
+  .fig-grid{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start}
+
+  /* ---------- table ---------- */
+  .table-wrap{overflow-x:auto;margin:20px 0}
+  table{width:100%;border-collapse:collapse;font-size:14px;background:var(--surface)}
+  caption{caption-side:top;text-align:left;color:var(--muted);font-size:12.5px;padding-bottom:10px}
+  th,td{padding:14px 14px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left;font-size:15px}
+  th{
+    color:var(--ink);font-weight:600;font-size:12px;letter-spacing:.04em;
+    border-top:1px solid var(--line-dark);background:#f4f2ec;
+  }
+  td.num{font-family:"Cambria Math","Times New Roman",var(--serif);font-size:15px;color:var(--ink);white-space:nowrap}
+  tr:last-child td{border-bottom:1px solid var(--line-dark)}
+  .table-note{margin:12px 0 0;font-size:14px;color:var(--body);line-height:1.75}
+
+  /* ---------- limits / future ---------- */
+  .limits{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--line-dark)}
+  .limit{padding:24px 24px 10px 0;border-right:1px solid var(--line)}
+  .limit:last-child{border-right:0;padding-right:0}
+  .limit h3{font-size:17px;margin-bottom:8px}
+  .limit p{font-size:15px;line-height:1.85;color:var(--body);margin:0 0 14px}
+  .limit .evidence{font-size:12px;color:var(--warm);font-family:var(--serif);letter-spacing:.02em}
+
+  .future{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:26px}
+  .future article{border-top:2px solid var(--navy);padding-top:18px}
+  .future .pkg{font-family:var(--serif);font-size:12px;color:var(--warm);letter-spacing:.1em}
+  .future h3{font-size:17px;margin:8px 0 8px}
+  .future p{font-size:15px;line-height:1.85;color:var(--body);margin:0}
+  .future .criterion{margin-top:12px;font-size:12px;color:var(--navy)}
+
+  /* ---------- appendix / conclusion ---------- */
+  .appendix{background:var(--navy-soft);border:1px solid #d5dee6;padding:28px 30px;margin-top:26px}
+  .appendix h3{margin-bottom:8px}
+  .appendix p{font-size:13.5px;line-height:1.8;color:var(--body);margin-bottom:12px}
+  code{
+    font-family:"Cascadia Mono","Consolas",monospace;font-size:.9em;
+    background:#eef2f5;border:1px solid #dbe3ea;padding:1px 5px;color:var(--ink);
+  }
+  .command{
+    display:block;background:#1f2a33;color:#e8edf2;padding:13px 16px;
+    font-family:"Cascadia Mono","Consolas",monospace;font-size:12.5px;line-height:1.8;
+    overflow-x:auto;border:0;margin:8px 0 14px;
+  }
+  .conclusion{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:start}
+  .conclusion p{font-size:17px;line-height:1.95;margin:0}
+
+  /* ---------- footer ---------- */
+  footer{padding:36px 0 56px;color:var(--muted);font-size:12px;line-height:1.8}
+  footer .foot-grid{display:grid;grid-template-columns:1fr 1fr;gap:40px;border-top:1px solid var(--line);padding-top:22px}
+  footer b{color:var(--ink);font-weight:600}
+
+  /* ---------- responsive ---------- */
+
+  .scope-note{
+    border-left:3px solid var(--warm);background:#f7f3ec;
+    padding:18px 22px;margin:0 0 28px;font-size:15px;line-height:1.9;color:var(--ink);
+  }
+  .scope-note b{color:var(--warm)}
+  .chart{background:var(--surface);border:1px solid var(--line);padding:22px 22px 14px;margin:24px 0}
+  .chart svg{display:block;width:100%;height:auto}
+  .chart .chart-title{font-size:16px;color:var(--ink);font-weight:600;margin-bottom:12px}
+  .chart .chart-caption{font-size:13.5px;color:var(--body);line-height:1.75;margin-top:8px}
+  .vlm-flow{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--line-dark);background:var(--surface);margin:16px 0 18px}
+  .vlm-flow div{padding:12px 10px;border-right:1px solid var(--line);font-size:12.5px;line-height:1.55;color:var(--body)}
+  .vlm-flow div:last-child{border-right:0}
+  .vlm-flow b{display:block;color:var(--ink);font-size:13px;margin-bottom:3px}
+  .vla-line{margin:14px 0 0;padding:14px 16px;background:var(--navy-soft);border:1px solid #d5dee6;font-size:13.5px;line-height:1.8;color:var(--ink)}
+
+  @media (max-width:900px){
+    .page{padding:0 22px}
+    .hero{padding:56px 0 42px}
+    .abstract,.split,.split-even,.fig-grid,.conclusion{grid-template-columns:1fr;gap:24px}
+    .questions,.arch,.limits,.future{grid-template-columns:1fr}
+    .question,.arch-col,.limit{border-right:0;border-bottom:1px solid var(--line);padding:20px 0}
+    .question:last-child,.arch-col:last-child,.limit:last-child{border-bottom:0}
+    .pipeline{grid-template-columns:1fr}
+    .vlm-flow{grid-template-columns:1fr}
+    .vlm-flow div{border-right:0;border-bottom:1px solid var(--line)}
+    .vlm-flow div:last-child{border-bottom:0}
+    .pipe-step{border-right:0;border-bottom:1px solid var(--line)}
+    .pipe-step:last-child{border-bottom:0}
+    .section-head{grid-template-columns:52px 1fr;gap:10px}
+    .site-head{font-size:11px}
+    .byline{gap:14px}
+    h1{font-size:38px}
+    .formula{font-size:17px;padding:18px}
+  }
+
+  @media (max-width:700px){
+    .table-wrap{overflow:visible}
+    table,tbody,tr,td{display:block;width:100%}
+    thead{display:none}
+    table{background:transparent}
+    tr{border-top:1px solid var(--line-dark);padding:14px 0}
+    tr:last-child{border-bottom:1px solid var(--line-dark)}
+    td{border:0;padding:5px 0;font-size:13.5px;line-height:1.7}
+    td.num{font-size:14px}
+    td::before{
+      display:block;font-family:var(--sans);font-size:11px;letter-spacing:.08em;
+      color:var(--muted);margin-bottom:2px;
+    }
+    td:nth-child(1)::before{content:"任务"}
+    td:nth-child(2)::before{content:"规模"}
+    td:nth-child(3)::before{content:"几何 / 位姿"}
+    td:nth-child(4)::before{content:"覆盖 / 质量"}
+    caption{padding-bottom:8px;font-size:12px}
+  }
+
+
+  @media (max-width:700px){
+    .chart{overflow-x:auto}
+    .chart svg{min-width:640px}
+    .vlm-flow{grid-template-columns:1fr}
+    .vlm-flow div{border-right:0;border-bottom:1px solid var(--line)}
+    .vlm-flow div:last-child{border-bottom:0}
+    .vlm-flow div{font-size:13.5px}
+    .vla-line{font-size:14px}
+  }
+
+  @media print{
+    body{background:#fff}
+    .site-head{position:static}
+    section{break-inside:avoid}
+    a{border:0;color:inherit}
+  }
+
+  /* ---------- v2 components (added 2026-11-19) ---------- */
+  .stack{display:flex;flex-direction:column;gap:10px;margin:8px 0 6px}
+  .layer{
+    display:grid;grid-template-columns:190px 1fr;gap:18px;align-items:center;
+    background:var(--surface);border:1px solid var(--line);
+    border-left:4px solid var(--navy);padding:14px 18px;
+  }
+  .layer .lname{font-family:var(--serif);color:var(--ink);font-weight:600;font-size:16px}
+  .layer .lname small{display:block;font-family:var(--sans);font-weight:400;color:var(--muted);font-size:12px;letter-spacing:.06em;margin-top:2px}
+  .layer .lbody{font-size:14px;line-height:1.75;color:var(--body)}
+  .layer.accent{border-left-color:var(--warm)}
+  .layer.soft{border-left-color:var(--line-dark);background:#f7f6f1}
+  .badges{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+  .badge{font-size:11.5px;letter-spacing:.04em;padding:3px 9px;border:1px solid var(--line-dark);color:var(--muted);background:var(--surface)}
+  .badge.done{color:#2f5d43;border-color:#9dbfa9;background:#eef5f0}
+  .badge.verified{color:#24425f;border-color:#9fb4c6;background:#eef3f7}
+  .badge.open{color:#7a4a2c;border-color:#d8b9a3;background:#fbf3ec}
+  .wm-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:20px 0 6px}
+  .wm-card{background:var(--surface);border:1px solid var(--line);padding:14px 14px 12px}
+  .wm-card h4{margin:0 0 8px;font-family:var(--serif);font-size:15px;color:var(--ink)}
+  .wm-card ul{margin:0;padding-left:16px;font-size:12.8px;line-height:1.7;color:var(--body)}
+  .io-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:26px;margin:18px 0}
+  .io-card{background:var(--surface);border:1px solid var(--line);padding:20px 22px}
+  .io-card h3{margin-top:0}
+  .io-card ol,.io-card ul{margin:0;padding-left:20px;font-size:14px;line-height:1.85}
+  .io-card li b{color:var(--ink)}
+  .action-list{display:grid;gap:8px;margin-top:6px}
+  .action{display:grid;grid-template-columns:172px 1fr;gap:12px;font-size:13.5px;line-height:1.7;border-top:1px solid var(--line);padding-top:8px}
+  .action code{background:var(--navy-soft);color:var(--navy);padding:2px 6px;font-size:12.5px}
+  .chart-legend{display:flex;gap:22px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+  .chart-legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+  .priority{counter-reset:step;margin:18px 0 0;padding:0;list-style:none}
+  .priority li{
+    counter-increment:step;position:relative;background:var(--surface);
+    border:1px solid var(--line);padding:16px 20px 14px 66px;margin-bottom:12px;
+  }
+  .priority li::before{
+    content:counter(step);position:absolute;left:20px;top:16px;
+    font-family:var(--serif);color:var(--warm);font-size:22px;
+  }
+  .priority li b{display:block;color:var(--ink);font-family:var(--serif);font-size:16px;margin-bottom:4px}
+  .priority li span{font-size:13.5px;line-height:1.75;color:var(--body)}
+  .demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:16px 0}
+  .demo-card{background:var(--surface);border:1px solid var(--line);padding:14px}
+  .demo-card .slot{background:#f2f1ec;border:1px dashed var(--line-dark);height:190px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;text-align:center;padding:12px}
+  .demo-card video,.demo-card img{width:100%;display:block}
+  .demo-card figcaption{font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.6}
+  .note-inline{font-size:13px;color:var(--muted);line-height:1.7}
+
+  .vlm-flow{grid-template-columns:repeat(6,1fr)}
+  .vlm-flow div:nth-child(6){border-right:0}
+  .limits{grid-template-columns:1fr 1fr;gap:0 36px}
+  .limits .limit{border-right:1px solid var(--line)}
+  .limits .limit:nth-child(2n){border-right:0;padding-right:0}
+  .limits .limit:nth-child(n+3){border-top:1px solid var(--line);padding-top:22px}
+  .command{white-space:pre-wrap;overflow-wrap:anywhere}
+  @media (max-width:1100px){
+    .vlm-flow{grid-template-columns:repeat(3,1fr)}
+    .vlm-flow div:nth-child(3n){border-right:0}
+  }
+  @media (max-width:700px){
+    .vlm-flow{grid-template-columns:1fr}
+    .vlm-flow div{border-right:0!important}
+    .limits{grid-template-columns:1fr}
+    .limits .limit{border-right:0;padding-right:0}
+  }
+  @media (max-width:900px){
+    .wm-grid{grid-template-columns:1fr 1fr}
+    .io-grid{grid-template-columns:1fr}
+    .layer{grid-template-columns:1fr}
+    .action{grid-template-columns:1fr}
+    .demo-grid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <header class="site-head">
+    <div class="brand">统一 Harness 与全局 VLM 规划 · 课题组汇报</div>
+    <div class="meta">2026-11-19 · 内部学术讨论</div>
+  </header>
+
+  <section class="hero" style="border-bottom:1px solid var(--line)">
+    <p class="eyebrow">ISAAC SIM 6.2 · 统一世界状态 · DEEPSEEK VLM 在线闭环</p>
+    <h1>从局部 NBV 到<br>全局重建规划</h1>
+    <p class="subtitle">统一 Harness、世界状态与质量证据之上，让视觉语言模型基于真实在线状态做全局扫描决策：已完成的能力、可复现实验与仍需回答的问题。</p>
+    <div class="byline">
+      <span><strong>汇报人</strong>　叶俊泽</span>
+      <span><strong>方向</strong>　具身三维扫描 / 机器人自主观测</span>
+      <span><strong>数据来源</strong>　本机 Isaac Sim 6.2 实跑、真实 DeepSeek API 调用与离线 GT 评价</span>
+    </div>
+
+    <div class="abstract">
+      <p>本报告的主线是“统一基础设施 + 全局决策”。M1/M2 阶段验证了 RGB-D 反投影、多视角融合、移动底盘与局部贪心 NBV；在此基础上，M3/M4 把重建地图、机器人状态、质量证据、多分辨率地图与执行记录收敛到同一套 Harness，并接入真实视觉语言模型，让策略在同一份世界状态上读取证据、选择视角、请求扩展或建议停止。</p>
+      <p>当前已完成真实 API 接入与真实 Isaac 闭环，A0/A1/A2 三组基线也已在同一协议下跑完。结论必须克制：<b>A0 局部贪心仍是目前最稳定、几何精度最高的策略</b>；A2 全局 VLM 已经能完成真实在线闭环，但其稳定性与重建收益<b>尚未证明</b>。下一阶段的中心问题不是“再接入一个模型”，而是验证 VLM 能否基于统一世界状态做出可复现、可审计的全局重建规划。</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <div class="section-no">01</div>
+      <div>
+        <h2>研究目标与核心问题</h2>
+        <p class="section-kicker">目标不是替代底层几何与运动，而是让高层策略在同一份世界状态上做全局判断。</p>
+      </div>
+    </div>
+
+    <div class="questions">
+      <div class="question">
+        <div class="q-no">Q1 · 状态</div>
+        <h3>世界状态能否被统一表达</h3>
+        <p>目标重建图、环境图、机器人状态、质量证据与历史记录，能否以带版本、可追溯、互不混淆的方式组织成一份在线状态，供不同策略共用。</p>
+      </div>
+      <div class="question">
+        <div class="q-no">Q2 · 证据</div>
+        <h3>重建质量能否被在线度量</h3>
+        <p>在不知道 GT 的前提下，能否从深度、入射角、局部几何与跨视角一致性中给出可用、可解释、会诚实标注“不可用”的质量证据。</p>
+      </div>
+      <div class="question">
+        <div class="q-no">Q3 · 规划</div>
+        <h3>VLM 能否做全局重建规划</h3>
+        <p>给定同一份状态与证据，VLM 能否发现结构缺失、选择合适区域与候选、在信息不足时主动查询，并把判断转成合法的结构化决策。</p>
+      </div>
+    </div>
+
+    <p class="lead" style="margin-top:28px">边界：本阶段不让 VLM 输出轮速、关节角或底层轨迹；不重建第二套地图；不引入 ICP/SLAM；GT 只进入离线评价，不进入在线状态。VLM 与 Local Greedy、Mock 共用同一套世界状态、质量证据、候选生成与运动接口——换策略不需要重建环境，这也是公平比较的前提。</p>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <div class="section-no">02</div>
+      <div>
+        <h2>系统总体架构</h2>
+        <p class="section-kicker">六层分工：仿真与执行、运动、世界状态、质量与多分辨率、策略、契约与记录。</p>
+      </div>
+    </div>
+
+    <figure style="margin:6px 0 26px">
+      <a href="presentation/diagrams/m4-harness-architecture.html?v=20261119b"><img src="presentation/assets/architecture.png?v=20261119b" alt="统一 Harness 与全局 VLM 规划六层架构图"></a>
+      <figcaption>图 0　统一 Harness 架构：仿真/执行、世界状态、质量与多分辨率、策略、契约与记录。交互版（可缩放/筛选/导出）：<a href="presentation/diagrams/m4-harness-architecture.html?v=20261119b">m4-harness-architecture.html</a>。</figcaption>
+    </figure>
+
+    <div class="stack" aria-label="系统总体架构">
+      <div class="layer">
+        <div class="lname">Isaac Sim / Robot Cell<small>SIMULATION</small></div>
+        <div class="lbody">Carter 差速底盘、UR10e + 末端 RGB-D、S=3 机身与支撑架；真实物理步进、真实渲染与采集。</div>
+      </div>
+      <div class="layer">
+        <div class="lname">Motion Backend<small>EXECUTION</small></div>
+        <div class="lbody">底盘目标、A* 路径、IK/FK、碰撞与净空、执行结果；对外只暴露 Camera Pose Goal → Plan → Execute。</div>
+      </div>
+      <div class="layer accent">
+        <div class="lname">World State 世界状态<small>STATE</small></div>
+        <div class="lbody">目标重建图（UNKNOWN/FREE/SURFACE）、全局环境图、机器人/传感器状态；四个版本号随更新单调递增（状态存储，非学习式模型）。</div>
+      </div>
+      <div class="layer accent">
+        <div class="lname">Quality &amp; MultiRes<small>EVIDENCE</small></div>
+        <div class="lbody">逐帧传感器/几何/跨视角质量，patch 级可靠性记忆；coarse + fine 多分辨率地图与自适应细层分配。</div>
+      </div>
+      <div class="layer">
+        <div class="lname">Planner Policies<small>DECISION</small></div>
+        <div class="lbody">Local Greedy、Mock Global Agent、真实 DeepSeek VLM：都只输出候选 ID / 区域目标 / 五类动作。</div>
+      </div>
+      <div class="layer soft">
+        <div class="lname">Contract &amp; Record<small>SAFETY / AUDIT</small></div>
+        <div class="lbody">ScanStateSnapshot 与 ScanDecisionV2 契约、DecisionValidator、StopGuard、StepRecorder 与 Session 完整性校验。</div>
+      </div>
+    </div>
+
+    <p class="note-inline" style="margin-top:14px">单向数据流：观测 → 世界状态 → 质量证据 → Snapshot → 策略 → Validator → Motion → 新观测。任何一层失败都有显式状态，不允许“静默降级成看似成功”。</p>
+
+    <div class="table-wrap" style="margin-top:22px">
+      <table>
+        <caption>表 1　M1/M2 基础能力（作为前提，不是本报告主叙事）</caption>
+        <thead><tr><th>能力</th><th>已完成内容</th><th>当前用途</th></tr></thead>
+        <tbody>
+          <tr><td>RGB-D 反投影</td><td class="num">单帧 49,840 点；GT 中位 0.23 µm</td><td>所有在线重建的几何入口</td></tr>
+          <tr><td>多视角融合</td><td class="num">14 视角；可见完整度中位 0.66 mm</td><td>目标图与点云的来源</td></tr>
+          <tr><td>移动机械臂</td><td class="num">FK/GT 最大 18.1 µm；底盘修复</td><td>真实运动与位姿链</td></tr>
+          <tr><td>局部贪心 NBV</td><td class="num">12/24 步 GT 可见 32.78% / 37.38%</td><td>最稳定的执行层基线（A0）</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <div class="section-no">03</div>
+      <div>
+        <h2>统一世界状态与空间记忆</h2>
+        <p class="section-kicker">工程意义上的 world state：地图 + 机器人状态 + 质量证据 + 历史；四类版本，各层互不覆盖，UNKNOWN 不等于 FREE。它不是 Dreamer 类学习式生成世界模型。</p>
+      </div>
+    </div>
+
+    <div class="wm-grid" aria-label="世界状态结构">
+      <div class="wm-card">
+        <h4>目标重建图</h4>
+        <ul>
+          <li>体素三态：UNKNOWN / FREE / SURFACE</li>
+          <li>观测方向与 done 标记</li>
+          <li>表面点、区域覆盖、边界</li>
+          <li>版本：<code>map_version</code></li>
+        </ul>
+      </div>
+      <div class="wm-card">
+        <h4>环境图</h4>
+        <ul>
+          <li>障碍 / 自由 / 未知</li>
+          <li>支撑架、地面、工作空间边界</li>
+          <li>供路径与净空检查</li>
+          <li>版本：<code>env_version</code></li>
+        </ul>
+      </div>
+      <div class="wm-card">
+        <h4>机器人 / 传感器状态</h4>
+        <ul>
+          <li>底盘位姿、关节角、相机位姿</li>
+          <li>执行状态与上次结果</li>
+          <li>不可用量显式标注</li>
+          <li>版本：<code>state_version</code></li>
+        </ul>
+      </div>
+      <div class="wm-card">
+        <h4>质量证据</h4>
+        <ul>
+          <li>传感器、几何、跨视角一致性</li>
+          <li>patch 可靠性：UNKNOWN / PROVISIONAL / SUPPORTED / INCONSISTENT / STALE</li>
+          <li>版本：<code>evidence_version</code></li>
+        </ul>
+      </div>
+      <div class="wm-card">
+        <h4>Session / 历史</h4>
+        <ul>
+          <li>逐决策、候选、执行、地图前后</li>
+          <li>失败候选与预算使用</li>
+          <li>内容哈希与完整性校验</li>
+          <li>可回放、可逐步审计</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="split-even" style="margin-top:20px">
+      <div>
+        <h3>状态组织原则</h3>
+        <ul class="notes">
+          <li><b>不混图。</b>目标图与环境图分开；环境点参与遮挡与碰撞，但绝不计入目标覆盖。</li>
+          <li><b>版本对齐。</b>Snapshot 同时记录 map/env/state/evidence 四个版本；执行前若版本已变，旧决策判为 stale。</li>
+          <li><b>诚实缺失。</b>测不出来的量写 <code>unavailable</code>，不用 0 或默认值填充。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>多分辨率地图</h3>
+        <ul class="notes">
+          <li><b>全局粗层。</b>低内存、快速查询、保留 UNKNOWN 语义，用于全局规划与区域统计。</li>
+          <li><b>局部细层。</b>按几何复杂度、边界、冲突与探索优先级分配；粗层不覆盖细层。</li>
+          <li><b>在线状态。</b>多分辨率摘要已进入 Snapshot；自适应细层分配目前仍在离线/被动镜像阶段。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <div class="section-no">04</div>
+      <div>
+        <h2>VLM Planner 的输入 / 输出与闭环</h2>
+        <p class="section-kicker">输入是同一份状态与证据，输出是受限的结构化决策；底层控制仍归 Motion Backend。</p>
+      </div>
+    </div>
+
+    <div class="io-grid">
+      <div class="io-card">
+        <h3>输入（每轮新 Snapshot）</h3>
+        <ol>
+          <li><b>Snapshot metadata：</b>episode、决策步、四个版本、时间戳。</li>
+          <li><b>目标重建图：</b>表面/未知/方向/边界、区域覆盖、点云统计。</li>
+          <li><b>环境图：</b>障碍、自由、未知、可通行区域（无 GT）。</li>
+          <li><b>机器人状态：</b>底盘、关节、相机、工作距离、执行状态。</li>
+          <li><b>质量证据：</b>传感器/几何/跨视角指标与 patch 可靠性。</li>
+          <li><b>多分辨率摘要：</b>coarse/fine 计数、分配范围、一致性、时间戳。</li>
+          <li><b>候选视角：</b>位姿、目标点、预测增益、可行性、运动代价、质量先验。</li>
+          <li><b>历史与失败候选：</b>近期决策、已用视角、失败原因。</li>
+          <li><b>可选查询工具：</b>10 个只读工具（世界摘要、区域、局部表面、patch 质量、跨视角、Frontier、候选、机器人、历史、多分辨率）。</li>
+        </ol>
+      </div>
+      <div class="io-card">
+        <h3>输出（五类动作）</h3>
+        <div class="action-list">
+          <div class="action"><code>SELECT_VIEW</code><span>选择一个已验证候选，去补充观测或扩大覆盖。</span></div>
+          <div class="action"><code>REVISIT_REGION</code><span>回到指定区域复查：质量不足、冲突或信息陈旧。</span></div>
+          <div class="action"><code>EXPAND_CANDIDATES</code><span>现有候选不足，请求在指定区域/方向扩展候选。</span></div>
+          <div class="action"><code>STOP_COMPLETE</code><span>建议完成；必须经 StopGuard 独立批准，否则继续。</span></div>
+          <div class="action"><code>STOP_BLOCKED</code><span>执行或可达性受阻；不等于完成。</span></div>
+        </div>
+        <p class="note-inline" style="margin-top:12px"><b>VLM 不输出</b>轮速、关节角、速度参数或底层轨迹；它只给目标、区域或已验证候选 ID。决策先过 DecisionValidator（格式、版本、候选存在且可行、证据引用、控制字段），再经 StopGuard 与 Motion Backend。</p>
+      </div>
+    </div>
+
+    <div class="vlm-flow" aria-label="VLM 在线闭环">
+      <div><b>观测</b>RGB-D + 位姿 + 质量</div>
+      <div><b>世界状态</b>目标/环境/机器人/证据</div>
+      <div><b>Snapshot</b>六类状态 + 附件 + 版本</div>
+      <div><b>VLM</b>评估 → 查询 → Intent</div>
+      <div><b>编译校验</b>Intent → Decision → Validator</div>
+      <div><b>执行</b>Motion → 新观测 → 更新</div>
+    </div>
+
+    <p class="note-inline" style="margin-top:12px">主动查询被限制在少量调用内，结果带四版本，只能读不能写；若查询期间地图版本变化，基于旧版本的决策会被拒绝重做。每次请求、响应、工具调用、Intent、决策与校验结果都按 attempt 独立归档。</p>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <div class="section-no">05</div>
+      <div>
+        <h2>当前实验结果与关键结论</h2>
+        <p class="section-kicker">三组策略、同一场景与预算、12 步闭环；GT 仅离线评价。</p>
+      </div>
+    </div>
+
+    <div class="badges">
+      <span class="badge done">已实现</span>
+      <span class="badge verified">已验证</span>
+      <span class="badge open">尚未证明</span>
+    </div>
+
+    <div class="chart">
+      <div class="chart-title">图 1　A0 / A1 / A2 的离线 GT 指标（12 步，Recall@2cm 与 Precision@2cm）</div>
+      <div class="chart-legend"><span><i style="background:#24425f"></i>Recall@2cm</span><span><i style="background:#8a6a45"></i>Precision@2cm</span></div>
+      <svg viewBox="0 0 760 300" role="img" aria-label="三组策略的召回率与精确率对比柱状图">
+        <line x1="80" y1="240" x2="700" y2="240" stroke="#b9c2cb" stroke-width="1"/>
+        <line x1="80" y1="190" x2="700" y2="190" stroke="#e2e6ea" stroke-width="1"/>
+        <line x1="80" y1="140" x2="700" y2="140" stroke="#e2e6ea" stroke-width="1"/>
+        <line x1="80" y1="90" x2="700" y2="90" stroke="#e2e6ea" stroke-width="1"/>
+        <line x1="80" y1="40" x2="700" y2="40" stroke="#e2e6ea" stroke-width="1"/>
+        <line x1="80" y1="240" x2="80" y2="40" stroke="#b9c2cb" stroke-width="1"/>
+        <text x="66" y="245" fill="#68737e" font-size="12" text-anchor="end" font-family="Microsoft YaHei, sans-serif">0</text>
+        <text x="66" y="195" fill="#68737e" font-size="12" text-anchor="end" font-family="Microsoft YaHei, sans-serif">25%</text>
+        <text x="66" y="145" fill="#68737e" font-size="12" text-anchor="end" font-family="Microsoft YaHei, sans-serif">50%</text>
+        <text x="66" y="95" fill="#68737e" font-size="12" text-anchor="end" font-family="Microsoft YaHei, sans-serif">75%</text>
+        <text x="66" y="45" fill="#68737e" font-size="12" text-anchor="end" font-family="Microsoft YaHei, sans-serif">100%</text>
+
+        <rect x="150" y="73.8" width="52" height="166.2" fill="#24425f"/>
+        <text x="176" y="64" text-anchor="middle" fill="#1d2732" font-size="15" font-weight="600" font-family="Cambria Math, serif">83.1%</text>
+        <rect x="208" y="42.8" width="52" height="197.2" fill="#8a6a45"/>
+        <text x="234" y="33" text-anchor="middle" fill="#1d2732" font-size="15" font-weight="600" font-family="Cambria Math, serif">98.6%</text>
+        <text x="205" y="262" text-anchor="middle" fill="#394550" font-size="13" font-family="Microsoft YaHei, sans-serif">A0 局部贪心</text>
+
+        <rect x="350" y="90" width="52" height="150" fill="#24425f"/>
+        <text x="376" y="80" text-anchor="middle" fill="#1d2732" font-size="15" font-weight="600" font-family="Cambria Math, serif">75.0%</text>
+        <rect x="408" y="75.8" width="52" height="164.2" fill="#8a6a45"/>
+        <text x="434" y="66" text-anchor="middle" fill="#1d2732" font-size="15" font-weight="600" font-family="Cambria Math, serif">82.1%</text>
+        <text x="405" y="262" text-anchor="middle" fill="#394550" font-size="13" font-family="Microsoft YaHei, sans-serif">A1 Mock Agent</text>
+
+        <rect x="550" y="74.6" width="52" height="165.4" fill="#24425f"/>
+        <text x="576" y="65" text-anchor="middle" fill="#1d2732" font-size="15" font-weight="600" font-family="Cambria Math, serif">82.7%</text>
+        <rect x="608" y="66.6" width="52" height="173.4" fill="#8a6a45"/>
+        <text x="634" y="57" text-anchor="middle" fill="#1d2732" font-size="15" font-weight="600" font-family="Cambria Math, serif">86.7%</text>
+        <text x="605" y="262" text-anchor="middle" fill="#394550" font-size="13" font-family="Microsoft YaHei, sans-serif">A2 Global VLM</text>
+      </svg>
+      <div class="chart-caption">GT 为标准机身网格的离线采样；Recall 为 GT 表面被重建点覆盖的比例，Precision 为重建点落在 GT 表面 2 cm 内的比例。A0 精度最高但表面最少；A2 覆盖接近 A0，几何精度仍低于 A0。</div>
+    </div>
+
+    <div class="chart">
+      <div class="chart-title">图 2　重建表面体素与执行稳定性（12 步预算）</div>
+      <svg viewBox="0 0 760 300" role="img" aria-label="三组策略重建表面体素柱状图，A2 方差最大">
+        <line x1="80" y1="240" x2="700" y2="240" stroke="#b9c2cb" stroke-width="1"/>
+        <line x1="80" y1="190" x2="700" y2="190" stroke="#e2e6ea" stroke-width="1"/>
+        <line x1="80" y1="140" x2="700" y2="140" stroke="#e2e6ea" stroke-width="1"/>
+        <line x1="80" y1="90" x2="700" y2="90" stroke="#e2e6ea" stroke-width="1"/>
+        <line x1="80" y1="40" x2="700" y2="40" stroke="#e2e6ea" stroke-width="1"/>
+        <line x1="80" y1="240" x2="80" y2="40" stroke="#b9c2cb" stroke-width="1"/>
+        <text x="66" y="245" fill="#68737e" font-size="12" text-anchor="end" font-family="Microsoft YaHei, sans-serif">0</text>
+        <text x="66" y="190" fill="#68737e" font-size="12" text-anchor="end" font-family="Microsoft YaHei, sans-serif">1,000</text>
+        <text x="66" y="140" fill="#68737e" font-size="12" text-anchor="end" font-family="Microsoft YaHei, sans-serif">2,000</text>
+        <text x="66" y="90" fill="#68737e" font-size="12" text-anchor="end" font-family="Microsoft YaHei, sans-serif">3,000</text>
+        <text x="66" y="40" fill="#68737e" font-size="12" text-anchor="end" font-family="Microsoft YaHei, sans-serif">4,000</text>
+
+        <rect x="150" y="108.9" width="92" height="131.1" fill="#24425f"/>
+        <text x="196" y="99" text-anchor="middle" fill="#1d2732" font-size="15" font-weight="600" font-family="Cambria Math, serif">2,623</text>
+        <text x="196" y="262" text-anchor="middle" fill="#394550" font-size="13" font-family="Microsoft YaHei, sans-serif">A0（3 次：2623/2623/2470）</text>
+
+        <rect x="334" y="85.2" width="92" height="154.8" fill="#24425f"/>
+        <text x="380" y="76" text-anchor="middle" fill="#1d2732" font-size="15" font-weight="600" font-family="Cambria Math, serif">3,097</text>
+        <text x="380" y="262" text-anchor="middle" fill="#394550" font-size="13" font-family="Microsoft YaHei, sans-serif">A1（3 次均为 3097）</text>
+
+        <rect x="518" y="70.2" width="92" height="169.8" fill="#8a6a45"/>
+        <line x1="564" y1="58" x2="564" y2="175" stroke="#8a6a45" stroke-width="2"/>
+        <line x1="552" y1="58" x2="576" y2="58" stroke="#8a6a45" stroke-width="2"/>
+        <line x1="552" y1="175" x2="576" y2="175" stroke="#8a6a45" stroke-width="2"/>
+        <text x="564" y="49" text-anchor="middle" fill="#1d2732" font-size="15" font-weight="600" font-family="Cambria Math, serif">3,396</text>
+        <text x="564" y="262" text-anchor="middle" fill="#394550" font-size="13" font-family="Microsoft YaHei, sans-serif">A2（3 次：3634/3100/1300）</text>
+        <text x="666" y="86" fill="#8a6a45" font-size="12" font-family="Microsoft YaHei, sans-serif">方差最大</text>
+        <text x="666" y="104" fill="#8a6a45" font-size="12" font-family="Microsoft YaHei, sans-serif">一次仅 1 步</text>
+      </svg>
+      <div class="chart-caption">柱高为代表性运行的表面体素数；A0/A1 的多次运行几乎逐值复现，A2 在 3 次运行中分别为 3634、3100、1300，其中一次因连续契约拒绝只走了 1 步。因此 A2 的“平均覆盖”不可直接当作稳定能力。</div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <caption>表 2　12 步闭环：终止码与稳定性（Isaac headless，同场景/初始位姿/预算）</caption>
+        <thead><tr><th>组</th><th>3 次运行终止码</th><th>成功执行</th><th>表面体素</th><th>结论</th></tr></thead>
+        <tbody>
+          <tr><td>A0 Local Greedy</td><td class="num">BUDGET ×3</td><td class="num">12/12/11</td><td class="num">2623/2623/2470</td><td>最稳定，精度最高</td></tr>
+          <tr><td>A1 Mock Agent</td><td class="num">EXECUTION_FAILURE ×3</td><td class="num">9/12 ×3</td><td class="num">3097 ×3</td><td>确定但反复执行失败</td></tr>
+          <tr><td>A2 Global VLM</td><td class="num">BUDGET / NO_FEASIBLE_VIEW / UNCERTAIN</td><td class="num">12/7/1</td><td class="num">3634/3100/1300</td><td>闭环已通，稳定性未证明</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="split-even" style="margin-top:22px">
+      <div>
+        <h3>能下的结论</h3>
+        <ul class="notes">
+          <li><b>真实链路已打通：</b>DeepSeek 多模态 API、工具调用、Intent → Decision → Validator → Motion → 新观测 → 更新，均在 Isaac 中真实运行。</li>
+          <li><b>契约有效：</b>非法候选、缺证据、控制字段、过期版本会被 Validator 拒绝；预算耗尽与执行受阻不会被包装成完成。</li>
+          <li><b>A0 仍是当前最佳：</b>12 步精度最高（98.6%）、运行最稳；它的弱点是表面覆盖最少。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>不能下的结论</h3>
+        <ul class="notes">
+          <li><b>不能说 VLM 更好：</b>A2 方差大，一次 1 步就终止；n=3 且无固定观测数对照，不能做因果归因。</li>
+          <li><b>不能说自主停止已闭环：</b>三组 9 次运行均未出现 STOP_COMPLETE，StopGuard 从未批准完成。</li>
+          <li><b>不能说质量证据已验证：</b>reliability 分数与 GT 误差呈弱负相关（−0.18），当前不作为选点依据。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <div class="section-no">06</div>
+      <div>
+        <h2>当前局限与失败分析</h2>
+        <p class="section-kicker">以下四点均有实验或日志证据，不用“接口已通”替代“能力已验证”。</p>
+      </div>
+    </div>
+
+    <div class="limits">
+      <div class="limit">
+        <h3>1. Global VLM 稳定性尚未证明</h3>
+        <p>A2 的 3 次 12 步运行出现三种终止：12 步预算结束、8 步无可行视角、<b>1 步后连续 3 次契约拒绝</b>。失败不是“模型决定停止”，而是候选引用与可行性在真实地图上不稳定。当前样本量（n=3，且无固定观测数对照）不足以判断这是模型能力问题还是接口/候选质量问题。</p>
+        <p class="evidence">证据：A2 三次运行报告、契约拒绝日志、Validator 错误码统计</p>
+      </div>
+      <div class="limit">
+        <h3>2. 自主完成与停止尚未闭环证明</h3>
+        <p>三组 9 次运行中 <b>没有一次 STOP_COMPLETE</b>：StopGuard 的完成门槛（完整度、可靠性、未解决 Frontier、近期增益）从未被满足。我们目前只能证明“没有虚假完成”，不能证明“该停时会停”。预算耗尽（STOP_BUDGET）与执行受阻（STOP_BLOCKED）已能区分，但这只是停止语义的一半。</p>
+        <p class="evidence">证据：A0/A1/A2 终止码表、StopGuard 的 metrics_used / blocking_conditions</p>
+      </div>
+      <div class="limit">
+        <h3>3. Patch / Region / Candidate 级经验记忆仍不完整</h3>
+        <p>Snapshot 已有近期决策流水（最多 12 条）与失败候选，但没有“某个 patch 被看过几次、哪个候选上次实际收益多少、哪个区域反复失败”的累计账本。没有这层记忆，VLM 的“全局规划”更多依赖当前快照，而不是跨轮经验。</p>
+        <p class="evidence">证据：history 字段审计、D 组记忆消融（历史进入 prompt 后会改变输出，但样本不足以证明更好）</p>
+      </div>
+      <div class="limit">
+        <h3>4. 真实误差模型尚未系统接入</h3>
+        <p>位姿来自仿真 FK，深度无噪声、无空洞、无多路径；外参标定误差、安装误差、时间同步与位姿估计噪声都未建模。当前 precision 数字说明几何链在理想条件下自洽，<b>不能外推为真实相机系统的精度</b>。质量证据也尚未与真实误差分布做系统校准。</p>
+        <p class="evidence">证据：E2 运动位姿分析、质量证据与 GT 误差相关性（−0.18）</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <div class="section-no">07</div>
+      <div>
+        <h2>下一步工作</h2>
+        <p class="section-kicker">按“先让 VLM 稳定可用，再谈收益”的顺序推进。</p>
+      </div>
+    </div>
+
+    <ol class="priority">
+      <li><b>修 A2 的候选引用稳定性与 Validator 拒绝级联</b><span>定位 1 步终止运行中被拒的候选 ID 与错误码；让模型只引用快照中真实存在且可行的候选；为拒绝级联加显式的重试/回退策略，而不是耗尽连续失败计数。</span></li>
+      <li><b>建立 patch / region / candidate 级经验记忆</b><span>累计每个 patch 的观测次数、独立视角、质量变化；每个候选的预测增益与真实新增表面；把“上次在这里失败”变成可查询的证据，而不是只留在日志里。</span></li>
+      <li><b>专门验证 completion / stop</b><span>构造“确实满足完成条件”的状态，验证 STOP_COMPLETE → StopGuard 批准链路；同时验证覆盖不足、质量冲突、关键区域未观测、预算耗尽、执行受阻五种情况不会误停或假完成。</span></li>
+      <li><b>接入真实误差模型与不同相机实验</b><span>注入外参/安装/时间同步/位姿噪声与深度噪声、空洞，观察精度退化曲线；在不同 FOV、分辨率与安装位置下重复关键实验，确认结论不是单一相机配置的产物。</span></li>
+      <li><b>后续增强 Motion Backend</b><span>在现有 A*/IK/底盘链路上增加连续轨迹、时间参数化与更细的碰撞/净空检查；这一层保持为可替换模块，不进入 VLM 输出。</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <div class="section-no">08</div>
+      <div>
+        <h2>演示与复现说明</h2>
+        <p class="section-kicker">现场演示只展示闭环与地图增长；结论以离线实验数据为准。</p>
+      </div>
+    </div>
+
+    <div class="demo-grid">
+      <figure class="demo-card">
+        <video controls autoplay muted loop playsinline preload="metadata" poster="presentation/assets/isaac_workcell_clean.png">
+          <source src="presentation/assets/demo_fast_scan.mp4" type="video/mp4">
+        </video>
+        <figcaption>演示 1　12 决策步真实运行（global_vlm + DeepSeek API）的 Isaac GUI 视口记录：10 次成功采集，场景内点云随步增长。与右侧同一 Episode。</figcaption>
+      </figure>
+      <figure class="demo-card">
+        <video controls autoplay muted loop playsinline preload="metadata" poster="presentation/assets/live_cloud.png">
+          <source src="presentation/assets/demo_open3d.mp4" type="video/mp4">
+        </video>
+        <figcaption>演示 2　同一 Episode 的 8 个有效观测按位姿重放，Open3D 0.20 逐帧渲染（离线重渲染，不是屏幕录像）。</figcaption>
+      </figure>
+    </div>
+
+    <figure class="demo-card" style="margin-bottom:18px">
+      <img src="presentation/assets/final_cloud.png" alt="最终点云 Open3D 渲染图">
+      <figcaption>演示 3　36 步高质量运行（C3）的最终累计点云（Open3D 渲染，颜色按高度）。12 步演示仅覆盖部分机身，形态图改用这一组完整运行；仅作结果展示，不作为在线决策输入。</figcaption>
+    </figure>
+
+    <div class="appendix">
+      <h3>最短复现路径（真实 VLM 闭环，12 步）</h3>
+      <code class="command">cd /d D:\isaac\embodied_ai
+python scripts\run_m4_2_live_scan.py --headless --policy global_vlm --max-steps 12 --label m4_2_3_demo</code>
+      <p>输出目录：<code>runs\m4_2\m4_2_3_demo_&lt;时间戳&gt;\</code>；逐轮 VLM 请求、Intent、编译结果、决策与校验在 <code>vlm\step_NNN\attempt_NN\</code>。若只想复现离线对照，使用 <code>scripts\run_m4_2_3_benchmark.py</code>（先加 <code>--dry-run</code> 看调用数）。</p>
+      <p class="note-inline">演示注意：GUI 模式需要桌面解锁；headless 模式不会显示窗口，但同样真实执行运动、采集与融合。演示视频为真实运行记录：Isaac 视口逐帧截图 + Open3D 离线重渲染；交互式架构图见 <code>presentation/diagrams/</code>。</p>
+    </div>
+  </section>
+
+  <section style="border-bottom:0">
+    <div class="section-head">
+      <div class="section-no">09</div>
+      <div>
+        <h2>结论</h2>
+      </div>
+    </div>
+
+    <div class="conclusion">
+      <p>当前阶段的主要成果是<b>统一 Harness + 世界状态 + 质量证据 + 多分辨率地图 + 真实 VLM 闭环</b>：不同策略终于可以在同一份带版本的世界状态、同一套质量证据与同一个运动接口上公平比较；真实 DeepSeek 多模态调用与 Isaac 闭环均已跑通，决策链可逐步审计。</p>
+      <p>但这不等于“VLM 已经会做全局重建规划”。A0 仍是目前最稳定、几何精度最高的策略；A2 具备真实在线闭环能力，却还没有证明稳定性与收益。下一步的核心是验证：<b>VLM 能否基于统一世界状态做全局重建规划</b>——先修候选引用与拒绝级联，再补经验记忆与完成/停止验证，最后才谈误差模型与运动增强。</p>
+    </div>
+  </section>
+
+  <footer>
+    <div class="foot-grid">
+      <div>
+        <b>数据与代码</b><br>
+        D:\isaac\embodied_ai<br>
+        关键文档：M4_3_1_AUDIT.md、M4_3_1_EXPERIMENT_REPORT.md、M4_2_3_INTERFACE_AUDIT.md、M4_2_3_EXPERIMENT_REPORT.md、M4_2_2BC_FINAL_REPORT.md
+      </div>
+      <div>
+        <b>口径说明</b><br>
+        所有指标来自本机 Isaac Sim 实跑；GT 仅离线评价。A0/A1/A2 每组 3 次 12 步运行，初始条件相同；A2 的 GT 数字来自相同协议的独立 12 步运行。小样本结果只用于说明趋势，不作统计显著性结论。
+      </div>
+    </div>
+  </footer>
+</div>
+
+</body>
+</html>

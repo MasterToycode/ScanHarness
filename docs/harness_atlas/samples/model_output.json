@@ -1,0 +1,136 @@
+{
+  "intent_id": "intent_snap_000_map0001_global_vlm_0001",
+  "snapshot_id": "snap_000_map0001",
+  "agent_name": "global_vlm",
+  "assessment": {
+    "reconstruction_state": "INCOMPLETE",
+    "structural_gaps": [
+      {
+        "gap_id": "gap_upper_shell_undersampled",
+        "kind": "UNDER_OBSERVED",
+        "description": "The upper shell of the target object (z≈0.62–0.67 m, x≈-0.45…0.45) is only boundary-observed: every patch there has support_observations=1, undone_fraction=1.0 and completeness 0.15–0.21, and the surface frontier bins sf_0_-1_2, sf_1_-1_2, sf_-1_-1_2, sf_0_0_2, sf_-1_0_2, sf_-2_0_2 all report mean_undone_fraction=1.0. This is the dominant structural gap.",
+        "region_id": null,
+        "patch_id": "p_10_10_6",
+        "evidence_refs": [
+          "completeness.patch_p_10_10_6.completeness_score",
+          "completeness.patch_p_10_10_6.support_observations",
+          "exploration.patch_p_10_10_6.undone_fraction",
+          "completeness.completeness_score.aggregate",
+          "exploration.surface_frontier_voxels.aggregate"
+        ],
+        "severity": "HIGH"
+      },
+      {
+        "gap_id": "gap_upper_shell_quality_conflict",
+        "kind": "QUALITY_CONFLICT",
+        "description": "Two upper-shell patches are flagged unreliable (reliability 0.376 and 0.399) with only one supporting observation each; their points exist but cannot be trusted as a complete surface. Needs a second independent viewpoint, not more points from the same direction.",
+        "region_id": null,
+        "patch_id": "p_12_10_6",
+        "evidence_refs": [
+          "reliability.patch_p_10_10_6.reliability_score",
+          "reliability.unreliable_patch_fraction.aggregate",
+          "reliability.cross_view_depth_residual_m.aggregate",
+          "reliability.historical_observation_count.aggregate"
+        ],
+        "severity": "MEDIUM"
+      },
+      {
+        "gap_id": "gap_unknown_upper_regions",
+        "kind": "BOUNDARY_UNKNOWN",
+        "description": "Twelve fus_* regions in the upper band (z 0.45–0.69 m, e.g. fus_x1_yp, fus_x2_yp, fus_x3_yp, fus_x4_yp, fus_x0_zn) have zero observations and zero frontier voxels — they are UNKNOWN, not free space, and may hide object structure.",
+        "region_id": "fus_x1_yp",
+        "evidence_refs": [
+          "exploration.free_unknown_frontier_voxels.aggregate",
+          "exploration.unexplored_direction_fraction.aggregate",
+          "completeness.boundary_fraction.aggregate"
+        ],
+        "severity": "MEDIUM"
+      },
+      {
+        "gap_id": "gap_lower_side_undersampled",
+        "kind": "UNDER_OBSERVED",
+        "description": "Lower side patches (p_12_9_5, p_16_9_5, p_15_9_5) are under-sampled with a single observation and undone_fraction 1.0; the underside/side band is only boundary-known.",
+        "region_id": null,
+        "patch_id": "p_12_9_5",
+        "evidence_refs": [
+          "completeness.patch_p_10_9_6.completeness_score",
+          "exploration.patch_p_10_9_6.surface_frontier_voxels",
+          "completeness.sampling_adequacy.aggregate"
+        ],
+        "severity": "MEDIUM"
+      }
+    ],
+    "uncertain_regions": [
+      "fus_x0_zn",
+      "fus_x0_yp_zn",
+      "fus_x1_yp",
+      "fus_x1_yp_zn",
+      "fus_x2_yp",
+      "fus_x2_yp_zn",
+      "fus_x3_yp",
+      "fus_x3_yp_zn",
+      "fus_x4_yp",
+      "fus_x4_zn",
+      "fus_x4_yp_zn"
+    ],
+    "quality_conflicts": [
+      "p_12_10_6",
+      "p_13_10_6"
+    ],
+    "evidence_refs": [
+      "completeness.completeness_score.aggregate",
+      "completeness.well_observed_patch_fraction.aggregate",
+      "completeness.direction_coverage.aggregate",
+      "exploration.undone_surface_fraction.aggregate",
+      "exploration.unexplored_direction_fraction.aggregate",
+      "reliability.unreliable_patch_fraction.aggregate",
+      "reliability.cross_view_depth_residual_m.aggregate",
+      "completeness.patch_p_10_10_6.completeness_score",
+      "reliability.patch_p_10_10_6.reliability_score"
+    ]
+  },
+  "global_goal": {
+    "objective": "Close the dominant structural gap on the upper shell of the target object by acquiring a second, independent, close-range viewpoint of the under-sampled upper patches (p_10_10_6, p_11_10_6, p_15_10_6, p_16_10_7) and the unreliable patches (p_12_10_6, p_13_10_6), which also resolves the quality conflict there.",
+    "target_regions": [
+      "fus_x1_zp",
+      "fus_x1_yp_zp",
+      "fus_x0_zp"
+    ],
+    "target_patches": [
+      "p_10_10_6",
+      "p_11_10_6",
+      "p_12_10_6",
+      "p_13_10_6",
+      "p_15_10_6",
+      "p_16_10_7"
+    ],
+    "priority": "HIGH",
+    "expected_evidence": [
+      "second independent observation of upper-shell patches (support_observations > 1)",
+      "reduced undone_fraction on sf_0_0_2 / sf_-1_0_2 / sf_-2_0_2 frontier bins",
+      "cross-view depth residual for p_12_10_6 and p_13_10_6 to confirm or refute the reliability conflict",
+      "new surface voxels in the upper band z≈0.62–0.69 m"
+    ]
+  },
+  "planning": {
+    "strategy": "REVISIT",
+    "reasoning_summary": "The map is at step 0 with zero done voxels, est_coverage 0.0, well_observed_patch_fraction 0.0 and undone_surface_fraction 1.0, so the reconstruction is clearly INCOMPLETE. Two failure modes coexist: (a) a structural gap — the entire upper shell is boundary-only (all upper patches have one observation and undone_fraction 1.0, and six surface frontier bins report mean_undone_fraction 1.0); and (b) a quality problem — p_12_10_6 and p_13_10_6 are flagged unreliable with a single support observation. The structural gap blocks the task requirement (the object's top surface is the key structure), so it is prioritised, but the chosen view must also add an independent viewpoint to the unreliable patches rather than merely maximising predicted gain. Among feasible candidates, gc_pool_m2b1_section_x+0.00_s-1 targets p_13_10_6 (an unreliable upper patch) with the highest quality-adjusted gain (297.1) and a 0.55 m standoff, giving a close-range, high-quality second observation of the upper shell; the direction_gap candidates toward p_15_9_6 have larger raw gain but lower quality prior (0.5625) and target the already-better-observed side band, so they are deferred. Unknown fus_* regions are noted but have no frontier voxels and are lower priority than the confirmed upper-shell gap.",
+    "information_needed": [
+      "whether a second view of p_13_10_6 / p_12_10_6 reduces the cross-view depth residual",
+      "whether the upper shell extends beyond the currently observed boundary (new surface voxels at z>0.62 m)",
+      "whether the unknown fus_x1_yp / fus_x2_yp regions contain additional object structure"
+    ],
+    "next_action": "SELECT_VIEW",
+    "candidate_id": "gc_pool_m2b1_section_x+0.00_s-1"
+  },
+  "completion_assessment": {
+    "recommendation": "CONTINUE",
+    "unresolved_requirements": [
+      "upper shell of the target object is boundary-only (no patch with support_observations > 1)",
+      "p_12_10_6 and p_13_10_6 reliability conflict unverified by a second viewpoint",
+      "lower side band (p_12_9_5, p_15_9_5, p_16_9_5) under-sampled",
+      "twelve upper-band fus_* regions remain UNKNOWN"
+    ],
+    "confidence": null
+  }
+}

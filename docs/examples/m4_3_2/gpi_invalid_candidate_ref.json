@@ -1,0 +1,60 @@
+{
+  "schema_version": "m4-3.2.gpi.3",
+  "document_version": "FROZEN",
+  "intent_id": "gpi_ep_m432_b1_synth_0001_s015_bad_cand",
+  "episode_id": "ep_m432_b1_synth_0001",
+  "episode_step": 15,
+  "intent_type": "SELECT_CANDIDATE",
+  "rationale": "cand_0002 是当前唯一覆盖上侧方向的候选（surface_gain 610），优先执行它以补齐 patch_0002 的方向缺口。",
+  "evidence_refs": [
+    {
+      "ref_type": "CANDIDATE",
+      "ref_id": "cand_0404",
+      "id_scope": "PER_CALL",
+      "note": "本轮候选池中的 direction_gap 候选",
+      "episode_id": "ep_m432_b1_synth_0001"
+    },
+    {
+      "ref_type": "PATCH",
+      "ref_id": "patch_0002",
+      "id_scope": "WORLD_GRID",
+      "note": "目标 patch",
+      "episode_id": "ep_m432_b1_synth_0001"
+    }
+  ],
+  "payload": {
+    "candidate_id": "cand_0404",
+    "target_patch_ids": [
+      "patch_0002",
+      "patch_0003"
+    ],
+    "target_frontier_ids": [],
+    "reasons": [
+      "上侧方向覆盖最少",
+      "cand_0002 预测 surface_gain 610 为池内最高"
+    ],
+    "expected_patch_ids": [
+      "patch_0002"
+    ]
+  },
+  "reference_closure": {
+    "snapshot_id": "snap_ep_m432_b1_synth_0001_s015_map0007",
+    "candidate_pool_version": 3,
+    "candidate_ids": [],
+    "closure_status": "BROKEN"
+  },
+  "compilation": {
+    "compile_status": "MAPPABLE",
+    "action_type": "SELECT_VIEW",
+    "compile_reason": "candidate_id=cand_0002 在快照候选池中；编译为 SELECT_VIEW 并复制 target patch/frontier",
+    "decision_id": "dec_ep_m432_b1_synth_0001_s015_a01",
+    "deferred_fields": []
+  },
+  "provenance": {
+    "subject": "GLOBAL_PLANNING_INTENT",
+    "producer": "MOCK_AGENT",
+    "synthetic": true,
+    "control_fields_present": false,
+    "model": null
+  }
+}

@@ -1,0 +1,53 @@
+"""Observation-quality layer (M4-2.2B). Optional, default-off."""
+
+from __future__ import annotations
+
+from .contracts import (
+    AVAILABLE,
+    DEGRADED,
+    QUALITY_SCHEMA_VERSION,
+    RELIABILITY_INCONSISTENT,
+    RELIABILITY_PROVISIONAL,
+    RELIABILITY_STALE,
+    RELIABILITY_STATES,
+    RELIABILITY_SUPPORTED,
+    RELIABILITY_UNKNOWN,
+    STATUS_DEGRADED,
+    STATUS_OK,
+    STATUS_UNUSABLE,
+    UNAVAILABLE,
+    CrossViewReport,
+    GeometricQualityReport,
+    ObservationQualityReport,
+    PatchQualityStats,
+    PatchReliability,
+    PredictedQuality,
+    QualityConfig,
+    ReliabilitySnapshot,
+    SensorQualityReport,
+)
+
+__all__ = [
+    "AVAILABLE",
+    "DEGRADED",
+    "QUALITY_SCHEMA_VERSION",
+    "RELIABILITY_INCONSISTENT",
+    "RELIABILITY_PROVISIONAL",
+    "RELIABILITY_STALE",
+    "RELIABILITY_STATES",
+    "RELIABILITY_SUPPORTED",
+    "RELIABILITY_UNKNOWN",
+    "STATUS_DEGRADED",
+    "STATUS_OK",
+    "STATUS_UNUSABLE",
+    "UNAVAILABLE",
+    "CrossViewReport",
+    "GeometricQualityReport",
+    "ObservationQualityReport",
+    "PatchQualityStats",
+    "PatchReliability",
+    "PredictedQuality",
+    "QualityConfig",
+    "ReliabilitySnapshot",
+    "SensorQualityReport",
+]

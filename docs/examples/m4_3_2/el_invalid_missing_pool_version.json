@@ -1,0 +1,80 @@
+{
+  "schema_version": "m4-3.2.el.3",
+  "document_version": "FROZEN",
+  "episode_id": "ep_m432_b1_synth_0001",
+  "ledger_status": "OPEN",
+  "entries": [
+    {
+      "execution_id": "exe_ep_m432_b1_synth_0001_s014_a00",
+      "episode_step": 14,
+      "attempt": 0,
+      "identity": {
+        "decision_id": "dec_ep_m432_b1_synth_0001_s014_a00",
+        "candidate_id": "cand_0002",
+        "snapshot_id": "snap_ep_m432_b1_synth_0001_s014_m13",
+        "plan_id": "plan_ep_m432_b1_synth_0001_s014_a00",
+        "candidate_pool_version": null,
+        "episode_id": "ep_m432_b1_synth_0001",
+        "execution_id": "exe_ep_m432_b1_synth_0001_s014_a00"
+      },
+      "versions": {
+        "map_version": 13,
+        "map_content_version": null,
+        "env_version": 8,
+        "evidence_version": 13,
+        "candidate_pool_version": 3
+      },
+      "target": {
+        "target_patch_ids": [
+          "patch_0002"
+        ],
+        "target_frontier_ids": [],
+        "target_region_ids": [],
+        "target_region_binding": "UNMAPPED",
+        "attribution_status": "PARTIAL",
+        "attribution_note": "单步增益是融合前后全图差值；只能确认目标 patch 集合被覆盖，无法拆分各 patch 的份额，因此是 PARTIAL 而非 ATTRIBUTED"
+      },
+      "prediction": {
+        "surface_gain": 610,
+        "free_unknown_gain": 40,
+        "total_gain": 650.0,
+        "metric": "VOXEL_EQUIVALENT",
+        "unit": "voxel_equivalent",
+        "availability": "AVAILABLE"
+      },
+      "actual": {
+        "new_surface_voxels": 402,
+        "new_free_voxels": 26,
+        "gain_scope": "GLOBAL_STEP_DELTA",
+        "availability": "AVAILABLE",
+        "note": "融合前后全图差值（单步、全局），不是 per-patch 增益"
+      },
+      "execution": {
+        "status": "OK",
+        "failure_reason": null,
+        "moved": true,
+        "position_error_m": 0.0061,
+        "observation_valid": true,
+        "fusion_status": "FUSED",
+        "honest_failures": []
+      },
+      "comparison": {
+        "status": "NOT_COMPARABLE",
+        "prediction_error": null,
+        "error_definition": null,
+        "reason": "预测是候选口径的 voxel_equivalent，实际是全局单步 delta；两侧计量口径不同，不比较",
+        "calibrated": false
+      },
+      "evidence_refs": [],
+      "evidence_refs_availability": "NOT_IMPLEMENTED",
+      "tool_calls": [],
+      "provenance": {
+        "subject": "EXPERIENCE_LEDGER_ENTRY",
+        "synthetic": true,
+        "isolation_verified": true,
+        "recorder": "SYNTHETIC_EXAMPLE"
+      }
+    }
+  ],
+  "ledger_ref_closure": "BROKEN"
+}

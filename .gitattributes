@@ -1,0 +1,3 @@
+# Never normalise line endings: the .cmd/.ps1 launchers are GBK-encoded, and a
+# CRLF rewrite would corrupt their Chinese text.
+* -text

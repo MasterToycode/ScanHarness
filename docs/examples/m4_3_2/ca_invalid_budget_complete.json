@@ -1,0 +1,117 @@
+{
+  "schema_version": "m4-3.2.ca.3",
+  "document_version": "FROZEN",
+  "assessment_id": "ca_ep_m432_b1_synth_0001_s015_bad_budget",
+  "episode_id": "ep_m432_b1_synth_0001",
+  "episode_step": 15,
+  "completion_profile": {
+    "profile_id": "scan_profile_fuselage_v0",
+    "status": "CONFIGURED",
+    "budget_steps": 36,
+    "thresholds_calibrated": false,
+    "note": "工程默认阈值（stop_guard 硬编码值），从未实验标定；满足阈值只代表按策略可停，不代表重建精度",
+    "config_source": "TASK_CONFIG",
+    "threshold_relaxation": "FORBIDDEN",
+    "calibration": {
+      "basis": "NONE",
+      "method": "NONE",
+      "reference": null,
+      "calibrated_at": null
+    }
+  },
+  "status": "COMPLETE",
+  "trigger_reason": "CRITERIA_SATISFIED",
+  "allowed": true,
+  "stop_guard_status": "STOP_BUDGET",
+  "reason_codes": [],
+  "criteria": [
+    {
+      "criterion_id": "completeness_score",
+      "family": "COVERAGE",
+      "metric": "completeness_score",
+      "direction": "AT_LEAST",
+      "threshold": 0.6,
+      "observed": 0.64,
+      "verdict": "PASS",
+      "availability": "AVAILABLE",
+      "calibrated": false,
+      "note": "发现表面口径的完整性代理，分母随发现增长"
+    },
+    {
+      "criterion_id": "unexplored_direction_fraction",
+      "family": "DIRECTION",
+      "metric": "unexplored_direction_fraction",
+      "direction": "AT_MOST",
+      "threshold": 0.3,
+      "observed": 0.22,
+      "verdict": "PASS",
+      "availability": "AVAILABLE",
+      "calibrated": false,
+      "note": "26 方向直方图代理"
+    },
+    {
+      "criterion_id": "surface_frontier_voxels",
+      "family": "FRONTIER",
+      "metric": "surface_frontier_voxels",
+      "direction": "AT_MOST",
+      "threshold": 600.0,
+      "observed": 480.0,
+      "verdict": "PASS",
+      "availability": "AVAILABLE",
+      "calibrated": false,
+      "note": "剩余表面前沿体素计数"
+    }
+  ],
+  "required_criteria": [
+    "completeness_score",
+    "unexplored_direction_fraction",
+    "surface_frontier_voxels"
+  ],
+  "passed_criteria": [
+    "completeness_score",
+    "unexplored_direction_fraction",
+    "surface_frontier_voxels"
+  ],
+  "failed_criteria": [],
+  "unknown_criteria": [],
+  "blocking_conditions": [],
+  "unresolved_requirements": [],
+  "evidence_refs": {
+    "availability": "AVAILABLE",
+    "refs": [
+      {
+        "ref_type": "SNAPSHOT",
+        "ref_id": "snap_ep_m432_b1_synth_0001_s015_m14",
+        "episode_id": "ep_m432_b1_synth_0001"
+      },
+      {
+        "ref_type": "PATCH",
+        "ref_id": "patch_0001",
+        "episode_id": "ep_m432_b1_synth_0001"
+      },
+      {
+        "ref_type": "PATCH",
+        "ref_id": "patch_0002",
+        "episode_id": "ep_m432_b1_synth_0001"
+      }
+    ]
+  },
+  "rules_compliance": {
+    "missing_evidence_blocks_complete": true,
+    "budget_alone_cannot_complete": true,
+    "motion_failure_cannot_complete": true,
+    "empty_pool_cannot_complete": true,
+    "vlm_stop_request_not_completion": true,
+    "reliability_is_not_error_metric": true
+  },
+  "provenance": {
+    "subject": "COMPLETION_ASSESSMENT",
+    "assessor": "SYNTHETIC_EXAMPLE",
+    "method": "CRITERIA_TABLE",
+    "operational_vs_task_separated": true,
+    "stop_guard_invoked": true,
+    "synthetic": true,
+    "isolation_verified": true,
+    "accuracy_claims": false
+  }
+}

@@ -1,0 +1,45 @@
+module,capability,status,code_evidence,runtime_evidence,gap
+D0-A,candidate generation source,IMPLEMENTED,agent_harness/candidates.py:521-625,12/12 pools of 72 generated from current evidence+target_map,
+D0-A,candidates use latest map version,IMPLEMENTED,scan_loop_v2.py:1214-1228; candidates.py:538,candidate.map_version == snapshot.map_version in 12/12,
+D0-A,stable unique candidate id,PARTIAL,candidates.py _seeds_for_target (id from patch+direction); session candidates,"within-pool unique 12/12; 173/305 ids reused across steps, max pose drift 1.31 m",same id names different geometry across map versions
+D0-A,predicted information gain recorded,IMPLEMENTED,candidates.py:590-598; viewpoint_manager.py:70-110,72/72 candidates carry expected_information_gain,"not calibrated: actual/pred ratio 0.50-15.21, median 1.19"
+D0-A,feasibility + safety filter recorded,IMPLEMENTED,motion_feasibility fields; scan_loop_v2.py:1242 R4,12 pools: 411 feasible / 165 rejected / 288 unchecked,selected step1 candidate feasible=null (unchecked) was accepted by validator
+D0-A,generation vs elimination vs selection separable,PARTIAL,provider pool order; snapshot truncation; decisions,pool 72 -> snapshot views 48 -> selected 1; no explicit retired set,24 candidates invisible to policy every step
+D0-A,no stale snapshot candidates,IMPLEMENTED,decision based_on + candidate.map_version,12/12 candidate.map_version == snapshot.map_version; map increments 12/12,
+D0-B,region generation/update,PARTIAL,belief.py:631-690; regions.py:129-159,"48 regions; observed list capped at 12, status OBSERVED/UNRESOLVED/UNKNOWN",region summaries persisted only 12/48
+D0-B,region corresponds to tristate map,IMPLEMENTED,belief.py:643-650 (grid.assign over SURFACE voxels),region counts derived from voxel state each snapshot,
+D0-B,region used by policy decisions,MISSING,"policies_v2.py:195-275; viewpoint_manager.py:211,236,363",0/864 candidates carry target_region_ids; 12/12 decisions target_region_ids=[]; snapshot region_index=[],generate() is never called with region_ids (scan_loop_v2.py:1214-1228)
+D0-B,region distinguishes unknown/low-quality/reliable,PARTIAL,belief.py:674-679,UNKNOWN vs OBSERVED/UNRESOLVED only; no reliability state,"low-quality is patch-level, not region-level"
+D0-B,patch spatial definition + lifecycle,PARTIAL,evidence/patches.py; snapshot target_map.patches,world-aligned p_x_y_z ids stable; 24 of 27..53 patches visible; no first/last-seen or version fields,patch detail truncated to 24 every step
+D0-B,patch linked to observation,MISSING,target_map.patches records (7 fields),0/288 patch rows contain observation ids; only support_observations count,
+D0-B,patch quality evidence kept,IMPLEMENTED,target_map.patches completeness/reliability/status; evidence_index per patch,19 unreliable + 5 under_sampled at final snapshot (no reliable patch),
+D0-B,structural omission expressed by region/patch,PARTIAL,policies_v2.py:248-301,3/12 REVISIT_REGION decisions target a patch; 9/12 SELECT_VIEW use aggregate completeness,target patch only; no region-level gap statement
+D0-C,policy input snapshot,IMPLEMENTED,scan_loop_v2.py:1440-1445 policy.decide(snapshot_dict),12/12 decisions valid; reason cites aggregate evidence,
+D0-C,decision bound to snapshot id + versions,IMPLEMENTED,decisions.py:based_on; session decision files,12/12 based_on.snapshot_id == current snapshot; map/evidence versions match,
+D0-C,selected candidate in current pool,IMPLEMENTED,decisions.py:552-585; session chain,12/12 chosen in full pool and in 48-item snapshot view,
+D0-C,stale decision protection,IMPLEMENTED,scan_loop_v2.py pre-execution guard (Batch 2A); validator based_on,0 stale rejections; no stale execution in 12 steps,safety/motion path not exercised by stale in this run
+D0-C,mock policy reads latest spatial state,IMPLEMENTED,policies_v2.py:237-301; snapshot notes cache_hit=False 12/12,chosen candidate/patch changes with updated map; completeness 0.276->0.629,
+D0-C,decision evidence traceable,PARTIAL,decisions.evidence_refs (8 aggregate ids); evidence_index,"8/8 refs resolvable; all aggregate, no patch-level refs cited",REVISIT reasoning cites only reliability aggregate
+D0-C,policy consumes execution history,UNVERIFIED,policies_v2.py:195-200 only failed_candidates,0 failed candidates in this run -> history cannot influence any decision,recent_decisions/gains present but unread by mock
+D0-D,planned vs actual pose recorded,IMPLEMENTED,plan.json goal; execution detail reached_camera_pose/position_error,"12/12 executed_ok, pos error 0.0141-0.0725 m",
+D0-D,predicted vs actual gain recorded,PARTIAL,"scan_loop_v2.py:1539-1556, 2161-2167, 2389-2419",history has predicted/actual 12/12; no prediction_error field; mock unread,ratio 0.50-15.21
+D0-D,arm/base execution success,IMPLEMENTED,execution detail; session integrity,12/12 executed_ok; integrity COMPLETE 180 files,
+D0-D,RGB-D validity,IMPLEMENTED,steps/step_NNNN/sensor/observation.json,12/12 valid; depth_valid_ratio 0.589-0.999,
+D0-D,point cloud / map fusion,IMPLEMENTED,step reconstruction delta.npz; loop new_surface,12/12 fused; delta 326-3276; new surface 2795 total,
+D0-D,map version increments once per fusion,IMPLEMENTED,step versions; map 1->13,12/12 +1; map_content 0->11,
+D0-D,failure/safety abort recorded and distinguishable,PARTIAL,scan_loop_v2 safety/stale branches (earlier Stages),"0 failures/aborts in this run; path covered by unit/Stage C, UNVERIFIED here",
+D0-D,execution links to observation id,PARTIAL,execution.json has no observation_id; step.json ids.observations has it,12/12 execution->observation link only via step directory; manifest observation_id null,
+D0-E,experience ledger exists in production,MISSING,grep agent_harness: only docs/scripts mention ledger; docs/schemas/m4_3_2/experience_ledger.schema.json frozen but no producer,0 ledger files in session,
+D0-E,experience record types,PARTIAL,"snapshot.agent_history: recent_decisions(8), recent_observations(0 always), failed_candidates(0), map_changes(0)",8/8 steps >0 have decisions; other three segments empty,recent_observations never passed (scan_loop_v2.py:1284-1285)
+D0-E,experience linked to candidate/region/patch/execution,PARTIAL,"history entry fields (step, candidate_id, patch_ids, map_version)","no execution_id, no snapshot_id, no region ids, no observation ids",
+D0-E,next policy reads history,MISSING,policies_v2.py:195-200 reads only failed_candidates,0/12 decisions could be influenced (0 failures),
+D0-E,history affects ranking/selection,UNVERIFIED,no code path; 0 failed candidates,cannot demonstrate,
+D0-E,prediction error recorded,PARTIAL,vlm_live.py:422-459 computes for prompt; not persisted in session history,history has both numbers but no error field,
+D0-E,expiry/duplicate/conflict handling,MISSING,"bounded 12 entries, trim only","no dedup by candidate identity, no expiry semantics",
+D0-E,single experience vs generalizable policy separable,MISSING,no aggregation/learning layer,history is raw per-step records only,
+IDs,snapshot/decision/execution unique + linked,IMPLEMENTED,session manifest/link report,12/12 unique; link report ok; 36 checked,
+IDs,observation id traceable,PARTIAL,step.json ids.observations; manifest observation_id null,12/12 step-level ids present; manifest null; execution has none,
+IDs,region id traceable,MISSING,region_id exists in region summaries only,"not present in candidates, decisions or snapshot region_index",
+IDs,patch id traceable,PARTIAL,patch ids in candidates/decisions/target_map,24 visible per step; no observation/execution link,
+IDs,candidate identity traceable,PARTIAL,candidate_id + map_version,same id reused across pools with up to 1.31 m pose drift,
+IDs,experience id,MISSING,none,no ledger/experience id exists,

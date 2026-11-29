@@ -1,0 +1,691 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://embodied_ai.local/schemas/m4_3_2/experience_ledger.schema.json",
+  "title": "M4-3.2 ExperienceLedger",
+  "description": "可追溯的执行经验账本。每次执行（成功或失败）一条 entry。预测收益与实际收益分别保留计量口径；全局单步增益不得冒充某一个 patch/candidate 的收益。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "document_version",
+    "episode_id",
+    "entries"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "m4-3.2.el.3"
+    },
+    "document_version": {
+      "const": "FROZEN"
+    },
+    "episode_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "ledger_status": {
+      "type": "string",
+      "enum": [
+        "OPEN",
+        "CLOSED",
+        "PARTIAL_WRITE"
+      ],
+      "description": "当前无 resume/replay 游标；DEFERRED 到 Batch 5"
+    },
+    "ledger_ref_closure": {
+      "type": "string",
+      "enum": [
+        "CLOSED",
+        "BROKEN"
+      ],
+      "description": "CLOSED=每条 entry 的 (episode_id, execution_id) 唯一、且 candidate 可用 (snapshot_id, candidate_pool_version, candidate_id) 追溯；同一候选可被多次执行"
+    }
+  },
+  "$defs": {
+    "availability": {
+      "type": "string",
+      "enum": [
+        "AVAILABLE",
+        "DEGRADED",
+        "UNKNOWN",
+        "UNAVAILABLE",
+        "STALE",
+        "UNMAPPED"
+      ]
+    },
+    "evidence_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref_type",
+        "ref_id",
+        "episode_id"
+      ],
+      "properties": {
+        "ref_type": {
+          "type": "string",
+          "enum": [
+            "PATCH",
+            "FRONTIER",
+            "REGION",
+            "TOOL_RESULT",
+            "SNAPSHOT",
+            "HISTORY",
+            "CANDIDATE"
+          ]
+        },
+        "ref_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id_scope": {
+          "type": "string",
+          "enum": [
+            "WORLD_GRID",
+            "STRUCTURE_NAME",
+            "PER_CALL",
+            "EPISODE_LOCAL"
+          ]
+        },
+        "episode_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "execution_id",
+        "episode_step",
+        "attempt",
+        "identity",
+        "versions",
+        "target",
+        "prediction",
+        "actual",
+        "execution",
+        "comparison",
+        "provenance"
+      ],
+      "properties": {
+        "execution_id": {
+          "type": "string",
+          "pattern": "^exe_[A-Za-z0-9_.:-]+$",
+          "description": "服务端铸造；id_scope=EPISODE_LOCAL"
+        },
+        "episode_step": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "注意现有 attempt 有三种含义（策略槽位/backend 重试/录制目录）；账本里固定为'该步第 k 次执行尝试'"
+        },
+        "identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "episode_id",
+            "execution_id",
+            "snapshot_id",
+            "candidate_id",
+            "candidate_pool_version"
+          ],
+          "properties": {
+            "decision_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "candidate_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "snapshot_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "plan_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "candidate_pool_version": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "单调递增的候选池版本标识（整数）；候选集合签名只用于检测变化，不是版本值本身"
+            },
+            "episode_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "与 execution_id 组成执行记录唯一身份 (episode_id, execution_id)"
+            },
+            "execution_id": {
+              "type": "string",
+              "pattern": "^exe_[A-Za-z0-9_.:-]+$",
+              "description": "与 entry.execution_id 相同；(episode_id, execution_id) 是执行记录唯一身份"
+            }
+          }
+        },
+        "versions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "map_version",
+            "map_content_version",
+            "env_version",
+            "candidate_pool_version"
+          ],
+          "properties": {
+            "map_version": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "map_content_version": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "当前为 null（NOT_IMPLEMENTED，Batch 2/5）"
+            },
+            "env_version": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "evidence_version": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "candidate_pool_version": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "target_patch_ids",
+            "target_frontier_ids",
+            "target_region_binding",
+            "attribution_status"
+          ],
+          "properties": {
+            "target_patch_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "target_frontier_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "target_region_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 0,
+              "description": "恒空（候选 region 绑定未接通）"
+            },
+            "target_region_binding": {
+              "const": "UNMAPPED"
+            },
+            "attribution_status": {
+              "type": "string",
+              "enum": [
+                "ATTRIBUTED",
+                "PARTIAL",
+                "UNATTRIBUTED"
+              ],
+              "description": "ATTRIBUTED 仅当实际增益能归因到该 entry 的目标 patch；单步全局增益不等于 ATTRIBUTED"
+            },
+            "attribution_note": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "prediction": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "surface_gain",
+            "total_gain",
+            "metric",
+            "availability"
+          ],
+          "properties": {
+            "surface_gain": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "free_unknown_gain": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "total_gain": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "metric": {
+              "const": "VOXEL_EQUIVALENT"
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "voxel",
+                "voxel_equivalent"
+              ]
+            },
+            "availability": {
+              "$ref": "#/$defs/availability"
+            }
+          }
+        },
+        "actual": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "new_surface_voxels",
+            "new_free_voxels",
+            "gain_scope",
+            "availability"
+          ],
+          "properties": {
+            "new_surface_voxels": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "new_free_voxels": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "gain_scope": {
+              "const": "GLOBAL_STEP_DELTA",
+              "description": "融合前后全图差值，单步、全局；不是 per-candidate 或 per-patch 增益"
+            },
+            "availability": {
+              "$ref": "#/$defs/availability"
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "execution": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "observation_valid",
+            "fusion_status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "OK",
+                "FAILED",
+                "INVALID_OBSERVATION",
+                "TIMEOUT",
+                "NOT_ATTEMPTED"
+              ]
+            },
+            "failure_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "moved": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "position_error_m": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "observation_valid": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "fusion_status": {
+              "type": "string",
+              "enum": [
+                "FUSED",
+                "REJECTED_BY_QUALITY_GATE",
+                "NOT_ATTEMPTED",
+                "UNKNOWN"
+              ]
+            },
+            "honest_failures": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "来自 motion detail.honest_failures 的降级/诚实失败标记"
+            },
+            "executed_candidate_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^cand_[A-Za-z0-9_.:+\\-]+$",
+              "description": "执行器实际执行的候选；与 identity.candidate_id 不同表示发生了替换。未执行时为 null。"
+            }
+          }
+        },
+        "comparison": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "prediction_error",
+            "calibrated"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "COMPARABLE",
+                "NOT_COMPARABLE",
+                "DEFERRED"
+              ],
+              "description": "COMPARABLE 需同一计量口径且两侧均 AVAILABLE"
+            },
+            "prediction_error": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "error_definition": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "ACTUAL_MINUS_PREDICTED_TOTAL",
+                null
+              ]
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "calibrated": {
+              "const": false,
+              "description": "prediction_error 未校准（B0.1 实测偏乐观约 5×），不得作为质量或完成证据"
+            }
+          }
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence_ref"
+          },
+          "description": "账本侧目前无 ref 生产者（NOT_IMPLEMENTED），允许空数组但必须给 availability_note"
+        },
+        "evidence_refs_availability": {
+          "type": "string",
+          "enum": [
+            "AVAILABLE",
+            "NOT_IMPLEMENTED"
+          ],
+          "description": "明确标注账本 evidence_refs 是否真实产生"
+        },
+        "tool_calls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "ok"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "result_availability": {
+                "type": "string",
+                "enum": [
+                  "UNAVAILABLE",
+                  "DIGEST"
+                ],
+                "description": "当前只记 result_chars，返回体丢弃 → UNAVAILABLE"
+              }
+            }
+          }
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "subject",
+            "synthetic",
+            "isolation_verified",
+            "recorder"
+          ],
+          "properties": {
+            "subject": {
+              "const": "EXPERIENCE_LEDGER_ENTRY"
+            },
+            "synthetic": {
+              "type": "boolean"
+            },
+            "isolation_verified": {
+              "const": true
+            },
+            "recorder": {
+              "type": "string",
+              "enum": [
+                "StepRecorderV2",
+                "SESSION_JSON",
+                "SYNTHETIC_EXAMPLE"
+              ]
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "comparison": {
+                "properties": {
+                  "status": {
+                    "const": "COMPARABLE"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            },
+            "required": [
+              "comparison"
+            ]
+          },
+          "then": {
+            "properties": {
+              "comparison": {
+                "properties": {
+                  "prediction_error": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "prediction_error",
+                  "error_definition"
+                ]
+              },
+              "prediction": {
+                "properties": {
+                  "availability": {
+                    "const": "AVAILABLE"
+                  }
+                }
+              },
+              "actual": {
+                "properties": {
+                  "availability": {
+                    "const": "AVAILABLE"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "comparison": {
+                "properties": {
+                  "status": {
+                    "not": {
+                      "const": "COMPARABLE"
+                    }
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            },
+            "required": [
+              "comparison"
+            ]
+          },
+          "then": {
+            "properties": {
+              "comparison": {
+                "properties": {
+                  "prediction_error": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "attribution_status": {
+                    "const": "ATTRIBUTED"
+                  }
+                },
+                "required": [
+                  "attribution_status"
+                ]
+              }
+            },
+            "required": [
+              "target"
+            ]
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "target_patch_ids": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "execution": {
+                "properties": {
+                  "fusion_status": {
+                    "const": "FUSED"
+                  }
+                },
+                "required": [
+                  "fusion_status"
+                ]
+              }
+            },
+            "required": [
+              "execution"
+            ]
+          },
+          "then": {
+            "properties": {
+              "actual": {
+                "properties": {
+                  "availability": {
+                    "const": "AVAILABLE"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

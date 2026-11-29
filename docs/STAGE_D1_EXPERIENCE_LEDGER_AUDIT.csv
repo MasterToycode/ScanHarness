@@ -1,0 +1,4 @@
+run,ledger_entries,ledger_closed,ledger_ref_closure,prediction_errors,error_pos,error_neg,execution_observation_id,link_observation_id,integrity
+A_region_off,,,,3,2,1,3,3,COMPLETE
+B_region_on,3,CLOSED,CLOSED,3,2,1,3,3,COMPLETE
+baseline_12step,,,,0,0,0,0,0,COMPLETE

@@ -1,0 +1,4 @@
+run,steps,candidate_pool,pool_feasible_true,pool_feasible_false,pool_feasible_null,chosen_true,chosen_false,chosen_null,integrity
+A_region_off,3,216,108,36,72,3,0,0,COMPLETE
+B_region_on,3,216,108,36,72,3,0,0,COMPLETE
+baseline_12step,12,864,411,165,288,10,1,1,COMPLETE

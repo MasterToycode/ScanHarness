@@ -1,0 +1,116 @@
+# M4-3.2 Batch 2A · M1 性能日志（PERF LOG）· v1.1
+
+- 日期：2026-11-21
+- 主机：Windows 11，RTX 5070 Ti 16 GB，16 GB RAM；Python 3.12.10（`D:\isaac\sim62\Scripts\python.exe`），NumPy 2.3.1
+- 方法：合成数组，2.70e6 体素/图，target+env 各 `state/uint8`、`dirs/uint32`、`done/uint8`（6 数组，共 30.9 MiB）；`perf_counter` 计时取单次中位；`tracemalloc` 峰值增量（v2）；RSS 用 psutil（working set）
+- 脚本：`_scratch/m4_3_2_batch2a_m1/bench_content_version.py`（v2，计时+tracemalloc）、`bench_rss.py`（RSS）
+- 原始数据：`_scratch/m4_3_2_batch2a_m1/bench_v2_raw.json`、`bench_rss_raw.json`
+- 分层：**实测**（本机、合成、进程内）/ **估算**（含生产规模、序列化、fsync 修正）/ **理论**（字节数与带宽下界/上界）
+
+---
+
+## §1 实测 · 计时（bench v2）
+
+| 场景 | 操作 | 中位耗时 | tracemalloc 峰值增量 |
+|---|---|---|---|
+| S0 | attach 6 数组（仅引用） | 6.50 ms | 31.0 MB |
+| S1 | 6 × `array_equal`（无变化） | 6.26 ms | 2.6 MB |
+| S2 | 3 equal + `count_nonzero` + `flatnonzero` + copy（单字段变） | 5.12 ms | 5.3 MB |
+| S3 | counts + indices + 6 × copy（全变） | 19.13 ms | 15.4 MB |
+| S4 | commit 6 copies | 6.59 ms | 29.2 MB |
+
+单帧模型（tracker 合计，含两侧地图）：
+
+| 帧类型 | 组成 | 耗时 |
+|---|---|---|
+| 无变化 | S1 | **6.26 ms** |
+| 单字段变化 | S2 + 1 copy | **11.38 ms** |
+| 六数组全变 | S3 | **19.13 ms** |
+
+长 episode（1.2 帧/步实测比例）：
+
+| 步数 | 帧数 | 累计 |
+|---|---|---|
+| 12 | 14.4 | **275.5 ms** |
+| 36 | 43.2 | **826.6 ms** |
+
+---
+
+## §2 实测 · RSS（bench_rss，2026-11-21 重测）
+
+进程 working set（psutil），每场景前后采样：
+
+| 场景 | 耗时 | RSS 前 | RSS 后 | Δ RSS |
+|---|---|---|---|---|
+| S0 attach 6 数组 | 4.48 ms | 29.64 MB | 55.42 MB | **+25.77 MB**（30.9 MB 数组，页未全触碰） |
+| S1 无变化 diff | 5.64 ms | 91.48 MB | 91.54 MB | +0.06 MB |
+| S2 单字段 diff | 4.73 ms | 122.45 MB | 122.48 MB | +0.02 MB |
+| S3 六数组全变 | 21.20 ms | 153.39 MB | 153.40 MB | +0.01 MB |
+| S4 commit 6 copies | 5.96 ms | 153.40 MB | 153.40 MB | 0.00 MB |
+
+解释（必须如实写）：
+
+- RSS 反映**保留**内存，不反映**瞬时峰值**：S3/S4 的临时数组在 `fn` 返回后即释放，测量点落在释放之后，故 Δ≈0；瞬时峰值见 §1 的 tracemalloc（15.4 / 29.2 MB）。
+- 进程整体 RSS 从 29.6 MB 涨到 153.4 MB，是 3 份地图副本（基线 b、变更 d、b 的 array 复制）+ 分配器缓存共同结果，不代表 tracker 常驻开销。
+- tracker 生产常驻增量 = 基线引用（0）+ StagedDelta（变化索引 ≤10.8 MB/图）+ 快照段缓存；生产应在 commit 后显式释放暂存。
+
+---
+
+## §3 与 v1 的差异（为什么 v1 偏低）
+
+| 指标 | v1 | v2 | 差异原因 |
+|---|---|---|---|
+| `array_equal` 单数组 | 0.77 / 1.16 / 0.72 ms（state/dirs/done） | 6.26 ms（6 数组整帧） | v1 只测 3 个 target 数组、且分开计时；v2 含 env 与函数开销 |
+| 单字段模型 | 5.24 ms/帧 | 11.38 ms/帧 | v1 用单数组外推，漏掉 attach、索引分配、第二地图 |
+| 六数组全变 | 未测 | 19.13 ms | v1 无最坏场景 |
+| 内存 | 仅 tracemalloc 单点 | tracemalloc + RSS | v1 未测 working set |
+
+结论：v1 低估约 2×，v2 才是可用来定阈值的口径。
+
+---
+
+## §4 估算（生产修正）
+
+| 项 | 估算 | 依据 |
+|---|---|---|
+| 单帧 tracker（典型单字段） | 12–22 ms | 实测 11.4–19.1 × 1.2（非连续/缓存） |
+| 12 步累计 | 0.30–0.55 s | 实测 0.28 s × 1.3 |
+| versions.json 每步写 | 1–3 ms | <10 KB + 原子 rename |
+| map_store delta 每步 | 5–15 ms | 索引序列化 + 原子写（与现状相当） |
+| env_store 首步 checkpoint | 40–120 ms | 16.2 MB 全量写；后续 delta 5–15 ms |
+| 快照段缓存命中 | 省 60–80% | 键含四版本 |
+| stale 判定 | <1 ms | 7 次整数比较 + 指纹比较 |
+| ordinal reserve/commit | <1 ms（含 fsync 1–3 ms） | 小 JSON + 锁 |
+
+---
+
+## §5 理论下界/上界
+
+- **下界**：无变化帧需读 6 数组 ≈ 30.9 MiB；5–10 GB/s → **3.1–6.2 ms**；实测 6.26 ms，处于下界。
+- **上界**：全变帧写入 30.9 MiB + 读 30.9 MiB + 索引写入 ≈ 70 MiB 流量；5 GB/s → **14 ms**；实测 19.13 ms（含分配），取阈值 **25 ms**。
+- **内存上界**：基线 30.9 MiB + 暂存索引 9.7 MiB + 快照缓存 5 MiB ≈ **≤47 MiB**（估算），硬上界 **51 MiB**。
+- **禁止**：每帧全图 sha256 ≈ 2 × 10.8 MB → 40–80 ms/帧，且对"内容是否变"没有额外判别力；设计禁止。
+
+---
+
+## §6 阈值（写入 PERFORMANCE_PLAN）
+
+| ID | 指标 | 阈值 | 实测余量 |
+|---|---|---|---|
+| G1 | 无变化帧 | ≤10 ms | 6.26（38%） |
+| G2 | 单字段 | ≤15 ms | 11.38（24%） |
+| G3 | 全变 | ≤25 ms | 19.13（23%） |
+| G5 | 12 步累计 | ≤0.5 s | 0.276（45%） |
+| G6 | 峰值增量（tracemalloc） | ≤35 MB | 31.0（11%） |
+| G4 | 在线无全图哈希 | 静态+profile | — |
+
+---
+
+## §7 复现命令
+
+```powershell
+& D:\isaac\sim62\Scripts\python.exe _scratch\m4_3_2_batch2a_m1\bench_content_version.py --out _scratch\m4_3_2_batch2a_m1\bench_v2_raw.json
+& D:\isaac\sim62\Scripts\python.exe _scratch\m4_3_2_batch2a_m1\bench_rss.py
+```
+
+计时对后台负载敏感；本机未固定亲和性，报告用中位并保留单次原始值。性能结论仅用于阈值设计，不作为 Isaac 在线性能证据（H 系列另行实测）。

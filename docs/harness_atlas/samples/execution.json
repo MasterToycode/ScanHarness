@@ -1,0 +1,419 @@
+{
+  "decision_id": "int_decision_s000",
+  "episode_id": "m431_GT_A2_20261119_191030",
+  "execution": {
+    "action": "SELECT_VIEW",
+    "candidate_id": "gc_pool_m2b1_section_x+0.00_s-1",
+    "decision_step": 1,
+    "execution": {
+      "detail": {
+        "action_id": "plan_0001_a1_move_to_view",
+        "arm_ik": {
+          "nfev": 29,
+          "ok": true,
+          "position_error_m": 8.263642601076603e-14,
+          "rotation_error_deg": 0.0
+        },
+        "arm_joint_error_rad": 0.026379809782619112,
+        "arm_reached": true,
+        "arm_updates": 87,
+        "attempt": 1,
+        "attempts": [
+          {
+            "ik": {
+              "nfev": 325,
+              "ok": false,
+              "position_error_m": 0.11954571038386379,
+              "rotation_error_deg": 1.5084517483620483
+            },
+            "ok": false,
+            "reason": "arm_unreachable",
+            "source": "preferred"
+          },
+          {
+            "ik": {
+              "nfev": 35,
+              "ok": true,
+              "position_error_m": 3.0328419237615326e-09,
+              "rotation_error_deg": 0.0
+            },
+            "ok": true,
+            "source": "derived_0.55"
+          }
+        ],
+        "backend": "isaac_m2b4_wired",
+        "base_error_m": 0.09086287832677473,
+        "base_path_length_m": 1.8177669529663691,
+        "base_path_waypoints": 27,
+        "base_plan": {
+          "convention": "p_to = rotation_to_from @ p_from + translation_to_from_m",
+          "from_frame": "mobile_base",
+          "matrix_to_from": [
+            [
+              6.123233995736766e-17,
+              -1.0,
+              0.0,
+              0.08999999999999986
+            ],
+            [
+              1.0,
+              6.123233995736766e-17,
+              0.0,
+              -1.23
+            ],
+            [
+              0.0,
+              0.0,
+              1.0,
+              0.3
+            ],
+            [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "quaternion_wxyz_to_from": [
+            0.7071067811865476,
+            0.0,
+            0.0,
+            0.7071067811865475
+          ],
+          "rotation_to_from": [
+            [
+              6.123233995736766e-17,
+              -1.0,
+              0.0
+            ],
+            [
+              1.0,
+              6.123233995736766e-17,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "to_frame": "world",
+          "translation_to_from_m": [
+            0.08999999999999986,
+            -1.23,
+            0.3
+          ]
+        },
+        "base_recovery_runs": [
+          {
+            "attempt": 0,
+            "base_error_m": 0.09086287832677473,
+            "base_tilt_deg": 0.2832378145218094,
+            "base_yaw_error_deg": 3.118308603370038,
+            "path_length_m": 1.8177669529663691,
+            "plan_source": "derived_0.55",
+            "timed_out": false,
+            "updates": 1797
+          }
+        ],
+        "base_source": "derived_0.55",
+        "base_tilt_deg": 0.2832378145218094,
+        "base_yaw_error_deg": 3.118308603370038,
+        "captured_frame": 1,
+        "degraded_reasons": [],
+        "execution_status": "OK",
+        "failure_reason": null,
+        "goal_candidate_id": "gc_pool_m2b1_section_x+0.00_s-1",
+        "goal_map_version": 1,
+        "honest_failures": [],
+        "max_position_error_m": 0.2,
+        "observation_valid": true,
+        "pose_accuracy_degraded": false,
+        "pose_diagnostics": {
+          "fk_from_measured_joints_m": [
+            0.15134193045330493,
+            -0.6899580694364509,
+            0.7101225587493187
+          ],
+          "fk_position_error_m": 0.06296397203379646,
+          "reported_vs_fk_m": 0.0
+        },
+        "position_error_m": 0.06296397203379646,
+        "strict_position_error_m": 0.1,
+        "timed_out": false,
+        "updates": 1797,
+        "wiring_version": "m3-2.batch2.motion-wiring.1"
+      },
+      "plan_id": "plan_0001",
+      "position_error_m": 0.06296397203379646,
+      "reached_camera_pose_world_optical": [
+        [
+          0.9884105679184074,
+          -0.006060180015398997,
+          0.15168329982365353,
+          0.15134193045330493
+        ],
+        [
+          -0.15156544362965665,
+          -0.09542813969597332,
+          0.9838299580982028,
+          -0.6899580694364509
+        ],
+        [
+          0.00851266847450023,
+          -0.9954178742479696,
+          -0.09524069562480358,
+          0.7101225587493187
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "status": "ok"
+    },
+    "executor_version": "m3-2.batch2.executor.1",
+    "fallback_policy": null,
+    "moved": true,
+    "plan": {
+      "base_pose_world": [
+        [
+          6.123233995736766e-17,
+          -1.0,
+          0.0,
+          0.08999999999999986
+        ],
+        [
+          1.0,
+          6.123233995736766e-17,
+          0.0,
+          -0.98
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          0.3
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "clearance_m": 0.5566217943426487,
+      "feasibility_detail": {
+        "arm_cost_rad": 5.293346765217928,
+        "attempts": [
+          {
+            "arm_cost_rad": 5.293346765217928,
+            "camera_clearance_m": 0.587026404857567,
+            "clearance_m": 0.5566217943426487,
+            "ik_ok": true,
+            "path_length_m": 1.7142135623730952,
+            "reason": "ok",
+            "standoff_m": 0.55
+          }
+        ],
+        "path_length_m": 1.7142135623730952,
+        "planner": "m3-2.batch2.motion-wiring.1",
+        "q_goal_rad": [
+          -1.5707752695421653,
+          0.9571027797162922,
+          2.7814542494467336,
+          -5.309588908427916,
+          -0.11837431127667904,
+          -1.5705598156873737
+        ],
+        "standoff_m": 0.55
+      },
+      "feasible": true,
+      "goal": {
+        "candidate_id": "gc_pool_m2b1_section_x+0.00_s-1",
+        "map_version": 1,
+        "pose_world_optical": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.08999999999999986
+          ],
+          [
+            0.0,
+            -0.09191692421704337,
+            0.9957666790179708,
+            -0.68
+          ],
+          [
+            0.0,
+            -0.9957666790179708,
+            -0.09191692421704337,
+            0.7
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "target_patch_ids": [
+          "p_13_10_6"
+        ]
+      },
+      "ik_ok": true,
+      "metadata": {
+        "backend": "isaac_m2b4_wired",
+        "planner_detail": {
+          "arm_cost_rad": 5.293346765217928,
+          "attempts": [
+            {
+              "arm_cost_rad": 5.293346765217928,
+              "camera_clearance_m": 0.587026404857567,
+              "clearance_m": 0.5566217943426487,
+              "ik_ok": true,
+              "path_length_m": 1.7142135623730952,
+              "reason": "ok",
+              "standoff_m": 0.55
+            }
+          ],
+          "path_length_m": 1.7142135623730952,
+          "planner": "m3-2.batch2.motion-wiring.1",
+          "q_goal_rad": [
+            -1.5707752695421653,
+            0.9571027797162922,
+            2.7814542494467336,
+            -5.309588908427916,
+            -0.11837431127667904,
+            -1.5705598156873737
+          ],
+          "standoff_m": 0.55
+        },
+        "wiring_version": "m3-2.batch2.motion-wiring.1"
+      },
+      "plan_id": "plan_0001",
+      "q_goal_rad": [
+        -1.5707752695421653,
+        0.9571027797162922,
+        2.7814542494467336,
+        -5.309588908427916,
+        -0.11837431127667904,
+        -1.5705598156873737
+      ],
+      "reason": "ok",
+      "trajectory_len": 0,
+      "work_distance_m": 0.55
+    },
+    "record": {
+      "context_map_version": 1,
+      "decision": {
+        "action": "SELECT_VIEW",
+        "agent_name": "global_vlm[off]",
+        "based_on_map_version": 1,
+        "candidate_id": "gc_pool_m2b1_section_x+0.00_s-1",
+        "claims": [
+          {
+            "claim": "cited evidence completeness.completeness_score.aggregate",
+            "metric_id": "completeness.completeness_score.aggregate",
+            "source": "snapshot.evidence_index",
+            "threshold": null,
+            "unit": "mixed",
+            "value": null
+          },
+          {
+            "claim": "cited evidence completeness.well_observed_patch_fraction.aggregate",
+            "metric_id": "completeness.well_observed_patch_fraction.aggregate",
+            "source": "snapshot.evidence_index",
+            "threshold": null,
+            "unit": "mixed",
+            "value": null
+          },
+          {
+            "claim": "cited evidence completeness.direction_coverage.aggregate",
+            "metric_id": "completeness.direction_coverage.aggregate",
+            "source": "snapshot.evidence_index",
+            "threshold": null,
+            "unit": "mixed",
+            "value": null
+          },
+          {
+            "claim": "cited evidence exploration.undone_surface_fraction.aggregate",
+            "metric_id": "exploration.undone_surface_fraction.aggregate",
+            "source": "snapshot.evidence_index",
+            "threshold": null,
+            "unit": "mixed",
+            "value": null
+          },
+          {
+            "claim": "cited evidence exploration.unexplored_direction_fraction.aggregate",
+            "metric_id": "exploration.unexplored_direction_fraction.aggregate",
+            "source": "snapshot.evidence_index",
+            "threshold": null,
+            "unit": "mixed",
+            "value": null
+          },
+          {
+            "claim": "cited evidence reliability.unreliable_patch_fraction.aggregate",
+            "metric_id": "reliability.unreliable_patch_fraction.aggregate",
+            "source": "snapshot.evidence_index",
+            "threshold": null,
+            "unit": "mixed",
+            "value": null
+          },
+          {
+            "claim": "cited evidence reliability.cross_view_depth_residual_m.aggregate",
+            "metric_id": "reliability.cross_view_depth_residual_m.aggregate",
+            "source": "snapshot.evidence_index",
+            "threshold": null,
+            "unit": "mixed",
+            "value": null
+          },
+          {
+            "claim": "cited evidence completeness.patch_p_10_10_6.completeness_score",
+            "metric_id": "completeness.patch_p_10_10_6.completeness_score",
+            "source": "snapshot.evidence_index",
+            "threshold": null,
+            "unit": "mixed",
+            "value": null
+          }
+        ],
+        "contract_version": "m3-2.scan-io.1",
+        "rationale": "The map is at step 0 with zero done voxels, est_coverage 0.0, well_observed_patch_fraction 0.0 and undone_surface_fraction 1.0, so the reconstruction is clearly INCOMPLETE. Two failure modes coexist: (a) a structural gap — the entire upper shell is boundary-only (all upper patches have one observation and undone_fraction 1.0, and six surface frontier bins report mean_undone_fraction 1.0); and (b) a quality problem — p_12_10_6 and p_13_10_6 are flagged unreliable with a single support observation. The structural gap blocks the task requirement (the object's top surface is the key structure), so it is prioritised, but the chosen view must also add an independent viewpoint to the unreliable patches rather than merely maximising predicted gain. Among feasible candidates, gc_pool_m2b1_section_x+0.00_s-1 targets p_13_10_6 (an unreliable upper patch) with the highest quality-adjusted gain (297.1) and a 0.55 m standoff, giving a close-range, high-quality second observation of the upper shell; ",
+        "stop_evidence": {
+          "blocking_conditions": [],
+          "remaining_undone_fraction": null,
+          "remaining_unknown_frontier_count": null,
+          "summary": "The map is at step 0 with zero done voxels, est_coverage 0.0, well_observed_patch_fraction 0.0 and undone_surface_fraction 1.0, so the reconstruction is clearly INCOMPLETE. Two failure modes coexist: (a) a structural gap — the entire upper shell is boundary-only (all upper patches have one observation and undone_fraction 1.0, and six surface frontier bins report mean_undone_fraction 1.0); and (b) a quality problem — p_12_10_6 and p_13_10_6 are flagged unreliable with a single support observation. The structural gap blocks the task requirement (the object's top surface is the key structure), so it is prioritised, but the chosen view must also add an independent viewpoint to the unreliable patches rather than merely maximising predicted gain. Among feasible candidates, gc_pool_m2b1_section_x+0.00_s-1 targets p_13_10_6 (an unreliable upper patch) with the highest quality-adjusted gain (297.1) and a 0.55 m standoff, giving a close-range, high-quality second observation of the upper shell; ",
+          "unverified": [],
+          "verified": []
+        },
+        "suggested_camera_pose_world_optical": null,
+        "target_frontier_ids": [],
+        "target_patch_ids": [
+          "p_13_10_6"
+        ],
+        "uncertainty_reason": null
+      },
+      "decision_step": 0,
+      "episode_id": "m431_GT_A2_20261119_191030",
+      "executor_version": "m3-2.batch2.executor.1",
+      "moved": true,
+      "outcome": "executed_ok",
+      "run_id": "run_m431_GT_A2_20261119_191030"
+    },
+    "rejection_reasons": [],
+    "status": "executed_ok",
+    "stop_report": null,
+    "target_patch_ids": [
+      "p_13_10_6"
+    ]
+  },
+  "execution_id": "exec_step000",
+  "plan_id": null,
+  "run_id": "run_m431_GT_A2_20261119_191030",
+  "status": "executed_ok",
+  "written_utc": "2026-11-19T11:11:33Z"
+}

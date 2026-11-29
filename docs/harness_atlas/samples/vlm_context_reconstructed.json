@@ -1,0 +1,1383 @@
+{
+  "candidate_counts": {
+    "feasible": 40,
+    "total": 72,
+    "visible": 48
+  },
+  "candidates": [
+    {
+      "base_position_m": [
+        0.08999999999999986,
+        -0.98,
+        0.3
+      ],
+      "camera_position_m": [
+        0.08999999999999986,
+        -0.68,
+        0.7
+      ],
+      "candidate_id": "gc_pool_m2b1_section_x+0.00_s-1",
+      "feasibility_reason": "ok",
+      "feasible": true,
+      "geometric_quality_prior": 0.6694,
+      "motion_cost": 0.7940020147826892,
+      "predicted_free_unknown_gain": 958,
+      "predicted_surface_gain": 399,
+      "predicted_total_gain": 443.9,
+      "quality_adjusted_gain": 297.147,
+      "source": "reliability_review",
+      "standoff_m": 0.55,
+      "target_frontier_ids": [],
+      "target_patch_ids": [
+        "p_13_10_6"
+      ],
+      "target_point_world": [
+        0.08999999999999986,
+        -0.030000000000000027,
+        0.64
+      ],
+      "target_region_ids": []
+    },
+    {
+      "base_position_m": [
+        -0.6217574405676893,
+        -0.9674283875815903,
+        0.3
+      ],
+      "camera_position_m": [
+        -0.17929820561785653,
+        -0.4951973273645507,
+        0.574241273579264
+      ],
+      "candidate_id": "gc_dir_p_15_9_6_00_060_+0.00",
+      "feasibility_reason": "ok",
+      "feasible": true,
+      "geometric_quality_prior": 0.5625,
+      "motion_cost": 0.47218141590897394,
+      "predicted_free_unknown_gain": 1304,
+      "predicted_surface_gain": 355,
+      "predicted_total_gain": 395.5,
+      "quality_adjusted_gain": 222.469,
+      "source": "direction_gap",
+      "standoff_m": 0.6,
+      "target_frontier_ids": [],
+      "target_patch_ids": [
+        "p_15_9_6",
+        "p_14_9_6",
+        "p_13_9_6",
+        "p_16_9_6"
+      ],
+      "target_point_world": [
+        0.24496586309407198,
+        -0.07093325865262219,
+        0.574241273579264
+      ],
+      "target_region_ids": []
+    },
+    {
+      "base_position_m": [
+        -0.5626859080368658,
+        -1.002937968618562,
+        0.3
+      ],
+      "camera_position_m": [
+        -0.014841758041259645,
+        -0.3307408797879538,
+        0.8340488947145956
+      ],
+      "candidate_id": "gc_dir_p_15_9_6_00_045_+0.00",
+      "feasibility_reason": "ok",
+      "feasible": true,
+      "geometric_quality_prior": 1.0,
+      "motion_cost": 0.32560009908788407,
+      "predicted_free_unknown_gain": 922,
+      "predicted_surface_gain": 332,
+      "predicted_total_gain": 370.2,
+      "quality_adjusted_gain": 370.2,
+      "source": "direction_gap",
+      "standoff_m": 0.45,
+      "target_frontier_ids": [],
+      "target_patch_ids": [
+        "p_15_9_6",
+        "p_14_9_6",
+        "p_13_9_6",
+        "p_16_9_6"
+      ],
+      "target_point_world": [
+        0.24496586309407198,
+        -0.07093325865262219,
+        0.574241273579264
+      ],
+      "target_region_ids": []
+    },
+    {
+      "base_position_m": [
+        -0.4600000000000002,
+        -0.98,
+        0.3
+      ],
+      "camera_position_m": [
+        -0.4600000000000002,
+        -0.68,
+        0.7
+      ],
+      "candidate_id": "gc_pool_m2b1_section_x-0.55_s-1",
+      "feasibility_reason": "ok",
+      "feasible": true,
+      "geometric_quality_prior": 0.6694,
+      "motion_cost": 0.7940033577707399,
+      "predicted_free_unknown_gain": 149,
+      "predicted_surface_gain": 301,
+      "predicted_total_gain": 308.45,
+      "quality_adjusted_gain": 206.476,
+      "source": "under_sampled_fill",
+      "standoff_m": 0.55,
+      "target_frontier_ids": [],
+      "target_patch_ids": [
+        "p_10_10_6"
+      ],
+      "target_point_world": [
+        -0.4600000000000002,
+        -0.030000000000000027,
+        0.64
+      ],
+      "target_region_ids": []
+    },
+    {
+      "base_position_m": [
+        -0.5872883464736081,
+        -0.9887327232858711,
+        0.3
+      ],
+      "camera_position_m": [
+        -0.07323218843987445,
+        -0.3891313101865686,
+        0.574241273579264
+      ],
+      "candidate_id": "gc_dir_p_15_9_6_00_045_+0.00#2",
+      "feasibility_reason": "ok",
+      "feasible": true,
+      "geometric_quality_prior": 1.0,
+      "motion_cost": 0.4142548038864244,
+      "predicted_free_unknown_gain": 981,
+      "predicted_surface_gain": 293,
+      "predicted_total_gain": 327.3,
+      "quality_adjusted_gain": 327.3,
+      "source": "direction_gap",
+      "standoff_m": 0.45,
+      "target_frontier_ids": [],
+      "target_patch_ids": [
+        "p_15_9_6",
+        "p_14_9_6",
+        "p_13_9_6",
+        "p_16_9_6"
+      ],
+      "target_point_world": [
+        0.24496586309407198,
+        -0.07093325865262219,
+        0.574241273579264
+      ],
+      "target_region_ids": []
+    },
+    {
+      "base_position_m": [
+        0.0899999999999996,
+        -1.48,
+        0.3
+      ],
+      "camera_position_m": [
+        0.08999999999999977,
+        -0.41999999999999993,
+        0.49
+      ],
+      "candidate_id": "gc_pool_m2b1_t8_side_low_r1.45_a09_d-0.10",
+      "feasibility_reason": "ok",
+      "feasible": true,
+      "geometric_quality_prior": 0.6694,
+      "motion_cost": 0.38926507205502653,
+      "predicted_free_unknown_gain": 383,
+      "predicted_surface_gain": 203,
+      "predicted_total_gain": 222.15,
+      "quality_adjusted_gain": 148.707,
+      "source": "reliability_review",
+      "standoff_m": 0.55,
+      "target_frontier_ids": [],
+      "target_patch_ids": [
+        "p_13_10_6"
+      ],
+      "target_point_world": [
+        0.08999999999999986,
+        0.13000000000000012,
+        0.59
+      ],
+      "target_region_ids": []
+    },
+    {
+      "base_position_m": [
+        0.08999999999999965,
+        -1.18,
+        0.3
+      ],
+      "camera_position_m": [
+        0.08999999999999977,
+        -0.41999999999999993,
+        0.49
+      ],
+      "candidate_id": "gc_pool_m2b1_t8_side_low_r1.15_a09_d-0.10",
+      "feasibility_reason": "ok",
+      "feasible": true,
+      "geometric_quality_prior": 0.6694,
+      "motion_cost": 0.45014018994543076,
+      "predicted_free_unknown_gain": 383,
+      "predicted_surface_gain": 203,
+      "predicted_total_gain": 222.15,
+      "quality_adjusted_gain": 148.707,
+      "source": "reliability_review",
+      "standoff_m": 0.55,
+      "target_frontier_ids": [],
+      "target_patch_ids": [
+        "p_13_10_6"
+      ],
+      "target_point_world": [
+        0.08999999999999986,
+        0.13000000000000012,
+        0.59
+      ],
+      "target_region_ids": []
+    },
+    {
+      "base_position_m": [
+        -0.5975751301091685,
+        -0.9825497259045011,
+        0.3
+      ],
+      "camera_position_m": [
+        -0.10144429841970354,
+        -0.4173434201663977,
+        0.2278311120654885
+      ],
+      "candidate_id": "gc_dir_p_15_9_6_00_060_+0.00#2",
+      "feasibility_reason": "ok",
+      "feasible": true,
+      "geometric_quality_prior": 0.5625,
+      "motion_cost": 0.48304927072917003,
+      "predicted_free_unknown_gain": 1270,
+      "predicted_surface_gain": 199,
+      "predicted_total_gain": 223.9,
+      "quality_adjusted_gain": 125.944,
+      "source": "direction_gap",
+      "standoff_m": 0.6,
+      "target_frontier_ids": [],
+      "target_patch_ids": [
+        "p_15_9_6",
+        "p_14_9_6",
+        "p_13_9_6",
+        "p_16_9_6"
+      ],
+      "target_point_world": [
+        0.24496586309407198,
+        -0.07093325865262219,
+        0.574241273579264
+      ],
+      "target_region_ids": []
+    },
+    {
+      "base_position_m": [
+        -1.1426231082152425,
+        -0.13004780879560446,
+        0.3
+      ],
+      "camera_position_m": [
+        -0.07323218843987445,
+        -0.07093325865262219,
+        0.8924393251132104
+      ],
+      "candidate_id": "gc_dir_p_15_9_6_00_045_+0.00#3",
+      "feasibility_reason": "ok",
+      "feasible": true,
+      "geometric_quality_prior": 1.0,
+      "motion_cost": 0.2956602716669143,
+      "predicted_free_unknown_gain": 1003,
+      "predicted_surface_gain": 183,
+      "predicted_total_gain": 206.3,
+      "quality_adjusted_gain": 206.3,
+      "source": "direction_gap",
+      "standoff_m": 0.45,
+      "target_frontier_ids": [],
+      "target_patch_ids": [
+        "p_15_9_6",
+        "p_14_9_6",
+        "p_13_9_6",
+        "p_16_9_6"
+      ],
+      "target_point_world": [
+        0.24496586309407198,
+        -0.07093325865262219,
+        0.574241273579264
+      ],
+      "target_region_ids": []
+    },
+    {
+      "base_position_m": [
+        -0.5626859080368658,
+        -1.002937968618562,
+        0.3
+      ],
+      "camera_position_m": [
+        -0.014841758041259645,
+        -0.3307408797879538,
+        0.3144336524439324
+      ],
+      "candidate_id": "gc_dir_p_15_9_6_00_045_+0.00#4",
+      "feasibility_reason": "ok",
+      "feasible": true,
+      "geometric_quality_prior": 1.0,
+      "motion_cost": 0.454850067393326,
+      "predicted_free_unknown_gain": 939,
+      "predicted_surface_gain": 174,
+      "predicted_total_gain": 196.4,
+      "quality_adjusted_gain": 196.4,
+      "source": "direction_gap",
+      "standoff_m": 0.45,
+      "target_frontier_ids": [],
+      "target_patch_ids": [
+        "p_15_9_6",
+        "p_14_9_6",
+        "p_13_9_6",
+        "p_16_9_6"
+      ],
+      "target_point_world": [
+        0.24496586309407198,
+        -0.07093325865262219,
+        0.574241273579264
+      ],
+      "target_region_ids": []
+    },
+    {
+      "base_position_m": [
+        1.2399999999999998,
+        -0.030000000000000027,
+        0.3
+      ],
+      "camera_position_m": [
+        0.5629401436121783,
+        -0.033470389158374574,
+        0.8424473684210517
+      ],
+      "candidate_id": "gc_pool_m2b1_t0_high_r1.15_a00_d+0.26",
+      "feasibility_reason": "ok",
+      "feasible": true,
+      "geometric_quality_prior": 0.6694,
+      "motion_cost": 0.4108052197210026,
+      "predicted_free_unknown_gain": 854,
+      "predicted_surface_gain": 92,
+      "predicted_total_gain": 106.2,
+      "quality_adjusted_gain": 71.09,
+      "source": "under_sampled_fill",
+      "standoff_m": 0.55,
+      "target_frontier_ids": [],
+      "target_patch_ids": [
+        "p_13_9_6"
+      ],
+      "target_point_world": [
+        0.012947368421052435,
+        -0.03628947368421051,
+        0.5824473684210517
+      ],
+      "target_region_ids": []
+    },
+    {
+      "base_position_m": [
+        0.6399999999999999,
+        -0.98,
+        0.3
+      ],
+      "camera_position_m": [
+        0.6399999999999999,
+        -0.68,
+        0.7
+      ],
+      "candidate_id": "gc_pool_m2b1_section_x+0.55_s-1",
+      "feasibility_reason": "ok",
+      "feasible": true,
+      "geometric_quality_prior": 0.6694,
+      "motion_cost": 0.7940022863272519,
+      "predicted_free_unknown_gain": 584,
+      "predicted_surface_gain": 84,
+      "predicted_total_gain": 97.4,
+      "quality_adjusted_gain": 65.2,
+      "source": "under_sampled_fill",
+      "standoff_m": 0.55,
+      "target_frontier_ids": [],
+      "target_patch_ids": [
+        "p_16_9_7"
+      ],
+      "target_point_world": [
+        0.6399999999999999,
+        -0.030000000000000027,
+        0.64
+      ],
+      "target_region_ids": []
+    },
+    {
+      "base_position_m": [
+        0.815,
+        1.2257368354874358,
+        0.3
+      ],
+      "camera_position_m": [
+        0.3934918705948628,
+        0.5886858232852104,
+        0.85
+      ],
+      "candidate_id": "gc_pool_m2b1_t8_high_r1.45_a02_d+0.26",
+      "feasibility_reason": "ok",
+      "feasible": true,
+      "geometric_quality_prior": 0.6694,
+      "motion_cost": 0.3819455329333617,
+      "predicted_free_unknown_gain": 1018,
+      "predicted_surface_gain": 78,
+      "predicted_total_gain": 90.8,
+      "quality_adjusted_gain": 60.782,
+      "source": "reliability_review",
+      "standoff_m": 0.55,
+      "target_frontier_ids": [],
+      "target_patch_ids": [
+        "p_13_10_6"
+      ],
+      "target_point_world": [
+        0.08999999999999986,
+        0.13000000000000012,
+        0.59
+      ],
+      "target_region_ids": []
+    },
+    {
+      "base_position_m": [
+        0.6649999999999999,
+        0.9659292143521043,
+        0.3
+      ],
+      "camera_position_m": [
+        0.4017007827765295,
+        0.5831474616683832,
+        0.85
+      ],
+      "candidate_id": "gc_pool_m2b1_t8_high_r1.15_a02_d+0.26",
+      "feasibility_reason": "ok",
+      "feasible": true,
+      "geometric_quality_prior": 0.6694,
+      "motion_cost": 0.5590665013306005,
+      "predicted_free_unknown_gain": 1006,
+      "predicted_surface_gain": 76,
+      "predicted_total_gain": 88.6,
+      "quality_adjusted_gain": 59.309,
+      "source": "reliability_review",
+      "standoff_m": 0.55,
+      "target_frontier_ids": [],
+      "target_patch_ids": [
+        "p_13_10_6"
+      ],
+      "target_point_world": [
+        0.08999999999999986,
+        0.13000000000000012,
+        0.59
+      ],
+      "target_region_ids": []
+    }
+  ],
+  "environment": {
+    "free_voxels": null,
+    "obstacle_count": null,
+    "occupied_voxels": null,
+    "unknown_fraction": null,
+    "unknown_voxels": null,
+    "workspace_bounds_hi_m": null,
+    "workspace_bounds_lo_m": null
+  },
+  "evidence_aggregates": {
+    "completeness": {
+      "boundary_fraction": {
+        "availability": "available",
+        "unit": "ratio",
+        "value": 0.418421
+      },
+      "completeness_score": {
+        "availability": "available",
+        "unit": "ratio",
+        "value": 0.276208
+      },
+      "direction_coverage": {
+        "availability": "available",
+        "unit": "ratio",
+        "value": 0.066397
+      },
+      "patch_count": {
+        "availability": "available",
+        "unit": "count",
+        "value": 27.0
+      },
+      "sampling_adequacy": {
+        "availability": "degraded",
+        "unit": "ratio",
+        "value": 0.333333
+      },
+      "support_observations": {
+        "availability": "degraded",
+        "unit": "count",
+        "value": 1.0
+      },
+      "surface_voxel_count": {
+        "availability": "available",
+        "unit": "count",
+        "value": 760.0
+      },
+      "well_observed_patch_count": {
+        "availability": "available",
+        "unit": "count",
+        "value": 0.0
+      },
+      "well_observed_patch_fraction": {
+        "availability": "available",
+        "unit": "ratio",
+        "value": 0.0
+      }
+    },
+    "exploration": {
+      "free_unknown_frontier_voxels": {
+        "availability": "available",
+        "unit": "count",
+        "value": 1711.0
+      },
+      "surface_frontier_voxels": {
+        "availability": "available",
+        "unit": "count",
+        "value": 760.0
+      },
+      "undone_fraction": {
+        "availability": "degraded",
+        "unit": "ratio",
+        "value": 1.0
+      },
+      "undone_surface_fraction": {
+        "availability": "available",
+        "unit": "ratio",
+        "value": 1.0
+      },
+      "unexplored_direction_fraction": {
+        "availability": "available",
+        "unit": "ratio",
+        "value": 0.961538
+      },
+      "unexplored_directions": {
+        "availability": "degraded",
+        "unit": "count",
+        "value": 24.273684
+      }
+    },
+    "reliability": {
+      "camera_distance_m": {
+        "availability": "degraded",
+        "unit": "m",
+        "value": 0.802728
+      },
+      "cross_view_depth_residual_m": {
+        "availability": "degraded",
+        "unit": "m",
+        "value": 0.010877
+      },
+      "depth_valid_ratio": {
+        "availability": "available",
+        "unit": "ratio",
+        "value": 0.82278
+      },
+      "historical_observation_count": {
+        "availability": "available",
+        "unit": "count",
+        "value": 0.0
+      },
+      "incidence_deg": {
+        "availability": "degraded",
+        "unit": "deg",
+        "value": 55.731818
+      },
+      "local_plane_stability_m": {
+        "availability": "degraded",
+        "unit": "m",
+        "value": 0.009031
+      },
+      "point_to_plane_residual_m": {
+        "availability": "degraded",
+        "unit": "m",
+        "value": 0.006468
+      },
+      "reliability.patch_count": {
+        "availability": "available",
+        "unit": "count",
+        "value": 27.0
+      },
+      "reliability.surface_voxel_count": {
+        "availability": "available",
+        "unit": "count",
+        "value": 760.0
+      },
+      "reliability_score": {
+        "availability": "degraded",
+        "unit": "ratio",
+        "value": 0.607159
+      },
+      "scored_patch_count": {
+        "availability": "available",
+        "unit": "count",
+        "value": 26.0
+      },
+      "unreliable_patch_fraction": {
+        "availability": "available",
+        "unit": "ratio",
+        "value": 0.153846
+      }
+    }
+  },
+  "evidence_refs_available": [
+    "completeness.boundary_fraction.aggregate",
+    "completeness.completeness_score.aggregate",
+    "completeness.direction_coverage.aggregate",
+    "completeness.patch_count.aggregate",
+    "completeness.patch_p_10_10_6.boundary_fraction",
+    "completeness.patch_p_10_10_6.completeness_score",
+    "completeness.patch_p_10_10_6.direction_coverage",
+    "completeness.patch_p_10_10_6.sample_density",
+    "completeness.patch_p_10_10_6.sampling_adequacy",
+    "completeness.patch_p_10_10_6.support_observations",
+    "completeness.patch_p_10_9_6.boundary_fraction",
+    "completeness.patch_p_10_9_6.completeness_score",
+    "completeness.patch_p_10_9_6.direction_coverage",
+    "completeness.patch_p_10_9_6.sample_density",
+    "completeness.patch_p_10_9_6.sampling_adequacy",
+    "completeness.patch_p_10_9_6.support_observations",
+    "completeness.patch_p_11_10_6.boundary_fraction",
+    "completeness.patch_p_11_10_6.completeness_score",
+    "completeness.patch_p_11_10_6.direction_coverage",
+    "completeness.patch_p_11_10_6.sample_density",
+    "completeness.patch_p_11_10_6.sampling_adequacy",
+    "completeness.patch_p_11_10_6.support_observations",
+    "completeness.patch_p_11_9_6.boundary_fraction",
+    "completeness.patch_p_11_9_6.completeness_score",
+    "completeness.patch_p_11_9_6.direction_coverage",
+    "completeness.patch_p_11_9_6.sample_density",
+    "completeness.patch_p_11_9_6.sampling_adequacy",
+    "completeness.patch_p_11_9_6.support_observations",
+    "completeness.patch_p_12_10_6.boundary_fraction",
+    "completeness.patch_p_12_10_6.completeness_score",
+    "completeness.patch_p_12_10_6.direction_coverage",
+    "completeness.patch_p_12_10_6.sample_density",
+    "completeness.patch_p_12_10_6.sampling_adequacy",
+    "completeness.patch_p_12_10_6.support_observations",
+    "completeness.patch_p_12_9_5.boundary_fraction",
+    "completeness.patch_p_12_9_5.completeness_score",
+    "completeness.patch_p_12_9_5.direction_coverage",
+    "completeness.patch_p_12_9_5.sample_density",
+    "completeness.patch_p_12_9_5.sampling_adequacy",
+    "completeness.patch_p_12_9_5.support_observations",
+    "completeness.patch_p_12_9_6.boundary_fraction",
+    "completeness.patch_p_12_9_6.completeness_score",
+    "completeness.patch_p_12_9_6.direction_coverage",
+    "completeness.patch_p_12_9_6.sample_density",
+    "completeness.patch_p_12_9_6.sampling_adequacy",
+    "completeness.patch_p_12_9_6.support_observations",
+    "completeness.patch_p_13_10_6.boundary_fraction",
+    "completeness.patch_p_13_10_6.completeness_score",
+    "completeness.patch_p_13_10_6.direction_coverage",
+    "completeness.patch_p_13_10_6.sample_density",
+    "completeness.patch_p_13_10_6.sampling_adequacy",
+    "completeness.patch_p_13_10_6.support_observations",
+    "completeness.patch_p_13_9_5.boundary_fraction",
+    "completeness.patch_p_13_9_5.completeness_score",
+    "completeness.patch_p_13_9_5.direction_coverage",
+    "completeness.patch_p_13_9_5.sample_density",
+    "completeness.patch_p_13_9_5.sampling_adequacy",
+    "completeness.patch_p_13_9_5.support_observations",
+    "completeness.patch_p_13_9_6.boundary_fraction",
+    "completeness.patch_p_13_9_6.completeness_score"
+  ],
+  "history": {
+    "failed_candidates": [],
+    "recent_decisions": [],
+    "recent_gains": [
+      "accumulated_points",
+      "done_voxels",
+      "env_version",
+      "est_coverage",
+      "est_coverage_semantics",
+      "frontier_voxels"
+    ],
+    "stop_denials": []
+  },
+  "multires": {
+    "available": false,
+    "reason": "multires not enabled / not recorded in this snapshot"
+  },
+  "notes": [
+    "predicted_total_gain = surface + 0.05*min(free, 2*surface+100); free space is NOT surface",
+    "est_coverage is an online proxy over discovered surface, not GT coverage",
+    "observation_quality / predicted_visibility are not modelled by this provider",
+    "geometric_quality_prior = (0.45 / standoff_m)^2 clipped to [0.05, 1]; it is a distance prior on expected depth error, not a measurement",
+    "quality_adjusted_gain = predicted_total_gain * geometric_quality_prior; prefer high quality-adjusted gain when gains are close"
+  ],
+  "output_contract": {
+    "forbidden": [
+      "joint angles",
+      "wheel speeds",
+      "trajectories",
+      "torque"
+    ],
+    "must_copy_snapshot_id": "snap_000_map0001",
+    "must_include_evidence_refs_for_every_gap": true,
+    "schema_version": "m4-2.3b.intent.1",
+    "type": "GlobalPlanningIntentV1"
+  },
+  "quality_evidence": {
+    "caution": "reliability score is bookkeeping, not a calibrated error probability",
+    "observation_quality": {
+      "available": false,
+      "reason": "quality_disabled"
+    },
+    "reliability_memory": {
+      "available": false,
+      "reason": "reliability_disabled"
+    }
+  },
+  "regions_observed": [
+    {
+      "angular_diversity": 0.07692307692307693,
+      "bounds_hi_m": [
+        -0.6199999999999999,
+        0.13000000000000012,
+        0.6238477631085024
+      ],
+      "bounds_lo_m": [
+        -0.8499999999999999,
+        1.1102230246251565e-16,
+        0.5161522368914977
+      ],
+      "coverage": 0.0,
+      "done_surface_count": 0,
+      "first_observed_step": 0,
+      "frontier_voxel_count": 7,
+      "last_observed_step": 0,
+      "observation_count": 1,
+      "observed_surface_count": 7,
+      "priority": 2,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x0_yp",
+      "status": "UNRESOLVED"
+    },
+    {
+      "angular_diversity": 0.07692307692307693,
+      "bounds_hi_m": [
+        -0.6199999999999999,
+        0.13000000000000012,
+        0.6900000000000001
+      ],
+      "bounds_lo_m": [
+        -0.8499999999999999,
+        1.1102230246251565e-16,
+        0.5700000000000001
+      ],
+      "coverage": 0.0,
+      "done_surface_count": 0,
+      "first_observed_step": 0,
+      "frontier_voxel_count": 7,
+      "last_observed_step": 0,
+      "observation_count": 1,
+      "observed_surface_count": 7,
+      "priority": 2,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x0_yp_zp",
+      "status": "UNRESOLVED"
+    },
+    {
+      "angular_diversity": 0.07692307692307693,
+      "bounds_hi_m": [
+        -0.6199999999999999,
+        0.049705627484771524,
+        0.6900000000000001
+      ],
+      "bounds_lo_m": [
+        -0.8499999999999999,
+        -0.04970562748477128,
+        0.5700000000000001
+      ],
+      "coverage": 0.0,
+      "done_surface_count": 0,
+      "first_observed_step": 0,
+      "frontier_voxel_count": 25,
+      "last_observed_step": 0,
+      "observation_count": 1,
+      "observed_surface_count": 25,
+      "priority": 2,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x0_zp",
+      "status": "UNRESOLVED"
+    },
+    {
+      "angular_diversity": 0.038461538461538464,
+      "bounds_hi_m": [
+        -0.6199999999999999,
+        1.1102230246251565e-16,
+        0.6900000000000001
+      ],
+      "bounds_lo_m": [
+        -0.8499999999999999,
+        -0.1299999999999999,
+        0.5700000000000001
+      ],
+      "coverage": 0.0,
+      "done_surface_count": 0,
+      "first_observed_step": 0,
+      "frontier_voxel_count": 3,
+      "last_observed_step": 0,
+      "observation_count": 1,
+      "observed_surface_count": 3,
+      "priority": 2,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x0_yn_zp",
+      "status": "UNRESOLVED"
+    },
+    {
+      "angular_diversity": 0.07692307692307693,
+      "bounds_hi_m": [
+        -0.6199999999999999,
+        1.1102230246251565e-16,
+        0.6238477631085024
+      ],
+      "bounds_lo_m": [
+        -0.8499999999999999,
+        -0.1299999999999999,
+        0.5161522368914977
+      ],
+      "coverage": 0.0,
+      "done_surface_count": 0,
+      "first_observed_step": 0,
+      "frontier_voxel_count": 9,
+      "last_observed_step": 0,
+      "observation_count": 1,
+      "observed_surface_count": 9,
+      "priority": 2,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x0_yn",
+      "status": "UNRESOLVED"
+    },
+    {
+      "angular_diversity": 0.038461538461538464,
+      "bounds_hi_m": [
+        -0.6199999999999999,
+        1.1102230246251565e-16,
+        0.5700000000000001
+      ],
+      "bounds_lo_m": [
+        -0.8499999999999999,
+        -0.1299999999999999,
+        0.44999999999999996
+      ],
+      "coverage": 0.0,
+      "done_surface_count": 0,
+      "first_observed_step": 0,
+      "frontier_voxel_count": 2,
+      "last_observed_step": 0,
+      "observation_count": 1,
+      "observed_surface_count": 2,
+      "priority": 2,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x0_yn_zn",
+      "status": "UNRESOLVED"
+    },
+    {
+      "angular_diversity": null,
+      "bounds_hi_m": [
+        -0.6199999999999999,
+        0.049705627484771475,
+        0.5700000000000001
+      ],
+      "bounds_lo_m": [
+        -0.8499999999999999,
+        -0.04970562748477143,
+        0.44999999999999996
+      ],
+      "coverage": null,
+      "done_surface_count": 0,
+      "first_observed_step": null,
+      "frontier_voxel_count": 0,
+      "last_observed_step": null,
+      "observation_count": 0,
+      "observed_surface_count": 0,
+      "priority": 1,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x0_zn",
+      "status": "UNKNOWN"
+    },
+    {
+      "angular_diversity": null,
+      "bounds_hi_m": [
+        -0.6199999999999999,
+        0.13000000000000012,
+        0.5700000000000001
+      ],
+      "bounds_lo_m": [
+        -0.8499999999999999,
+        1.1102230246251565e-16,
+        0.44999999999999996
+      ],
+      "coverage": null,
+      "done_surface_count": 0,
+      "first_observed_step": null,
+      "frontier_voxel_count": 0,
+      "last_observed_step": null,
+      "observation_count": 0,
+      "observed_surface_count": 0,
+      "priority": 1,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x0_yp_zn",
+      "status": "UNKNOWN"
+    },
+    {
+      "angular_diversity": null,
+      "bounds_hi_m": [
+        -0.38999999999999985,
+        0.13000000000000012,
+        0.6238477631085024
+      ],
+      "bounds_lo_m": [
+        -0.6199999999999999,
+        1.1102230246251565e-16,
+        0.5161522368914977
+      ],
+      "coverage": null,
+      "done_surface_count": 0,
+      "first_observed_step": null,
+      "frontier_voxel_count": 0,
+      "last_observed_step": null,
+      "observation_count": 0,
+      "observed_surface_count": 0,
+      "priority": 1,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x1_yp",
+      "status": "UNKNOWN"
+    },
+    {
+      "angular_diversity": 0.038461538461538464,
+      "bounds_hi_m": [
+        -0.38999999999999985,
+        0.13000000000000012,
+        0.6900000000000001
+      ],
+      "bounds_lo_m": [
+        -0.6199999999999999,
+        1.1102230246251565e-16,
+        0.5700000000000001
+      ],
+      "coverage": 0.0,
+      "done_surface_count": 0,
+      "first_observed_step": 0,
+      "frontier_voxel_count": 6,
+      "last_observed_step": 0,
+      "observation_count": 1,
+      "observed_surface_count": 6,
+      "priority": 2,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x1_yp_zp",
+      "status": "UNRESOLVED"
+    }
+  ],
+  "regions_unknown": [
+    {
+      "angular_diversity": null,
+      "bounds_hi_m": [
+        -0.6199999999999999,
+        0.049705627484771475,
+        0.5700000000000001
+      ],
+      "bounds_lo_m": [
+        -0.8499999999999999,
+        -0.04970562748477143,
+        0.44999999999999996
+      ],
+      "coverage": null,
+      "done_surface_count": 0,
+      "first_observed_step": null,
+      "frontier_voxel_count": 0,
+      "last_observed_step": null,
+      "observation_count": 0,
+      "observed_surface_count": 0,
+      "priority": 1,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x0_zn",
+      "status": "UNKNOWN"
+    },
+    {
+      "angular_diversity": null,
+      "bounds_hi_m": [
+        -0.6199999999999999,
+        0.13000000000000012,
+        0.5700000000000001
+      ],
+      "bounds_lo_m": [
+        -0.8499999999999999,
+        1.1102230246251565e-16,
+        0.44999999999999996
+      ],
+      "coverage": null,
+      "done_surface_count": 0,
+      "first_observed_step": null,
+      "frontier_voxel_count": 0,
+      "last_observed_step": null,
+      "observation_count": 0,
+      "observed_surface_count": 0,
+      "priority": 1,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x0_yp_zn",
+      "status": "UNKNOWN"
+    },
+    {
+      "angular_diversity": null,
+      "bounds_hi_m": [
+        -0.38999999999999985,
+        0.13000000000000012,
+        0.6238477631085024
+      ],
+      "bounds_lo_m": [
+        -0.6199999999999999,
+        1.1102230246251565e-16,
+        0.5161522368914977
+      ],
+      "coverage": null,
+      "done_surface_count": 0,
+      "first_observed_step": null,
+      "frontier_voxel_count": 0,
+      "last_observed_step": null,
+      "observation_count": 0,
+      "observed_surface_count": 0,
+      "priority": 1,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x1_yp",
+      "status": "UNKNOWN"
+    },
+    {
+      "angular_diversity": null,
+      "bounds_hi_m": [
+        -0.38999999999999985,
+        0.13000000000000012,
+        0.5700000000000001
+      ],
+      "bounds_lo_m": [
+        -0.6199999999999999,
+        1.1102230246251565e-16,
+        0.44999999999999996
+      ],
+      "coverage": null,
+      "done_surface_count": 0,
+      "first_observed_step": null,
+      "frontier_voxel_count": 0,
+      "last_observed_step": null,
+      "observation_count": 0,
+      "observed_surface_count": 0,
+      "priority": 1,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x1_yp_zn",
+      "status": "UNKNOWN"
+    },
+    {
+      "angular_diversity": null,
+      "bounds_hi_m": [
+        -0.1599999999999998,
+        0.13000000000000012,
+        0.6238477631085024
+      ],
+      "bounds_lo_m": [
+        -0.38999999999999985,
+        1.1102230246251565e-16,
+        0.5161522368914977
+      ],
+      "coverage": null,
+      "done_surface_count": 0,
+      "first_observed_step": null,
+      "frontier_voxel_count": 0,
+      "last_observed_step": null,
+      "observation_count": 0,
+      "observed_surface_count": 0,
+      "priority": 1,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x2_yp",
+      "status": "UNKNOWN"
+    },
+    {
+      "angular_diversity": null,
+      "bounds_hi_m": [
+        -0.1599999999999998,
+        0.13000000000000012,
+        0.5700000000000001
+      ],
+      "bounds_lo_m": [
+        -0.38999999999999985,
+        1.1102230246251565e-16,
+        0.44999999999999996
+      ],
+      "coverage": null,
+      "done_surface_count": 0,
+      "first_observed_step": null,
+      "frontier_voxel_count": 0,
+      "last_observed_step": null,
+      "observation_count": 0,
+      "observed_surface_count": 0,
+      "priority": 1,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x2_yp_zn",
+      "status": "UNKNOWN"
+    },
+    {
+      "angular_diversity": null,
+      "bounds_hi_m": [
+        0.07000000000000017,
+        0.13000000000000012,
+        0.6238477631085024
+      ],
+      "bounds_lo_m": [
+        -0.1599999999999998,
+        1.1102230246251565e-16,
+        0.5161522368914977
+      ],
+      "coverage": null,
+      "done_surface_count": 0,
+      "first_observed_step": null,
+      "frontier_voxel_count": 0,
+      "last_observed_step": null,
+      "observation_count": 0,
+      "observed_surface_count": 0,
+      "priority": 1,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x3_yp",
+      "status": "UNKNOWN"
+    },
+    {
+      "angular_diversity": null,
+      "bounds_hi_m": [
+        0.07000000000000017,
+        0.13000000000000012,
+        0.5700000000000001
+      ],
+      "bounds_lo_m": [
+        -0.1599999999999998,
+        1.1102230246251565e-16,
+        0.44999999999999996
+      ],
+      "coverage": null,
+      "done_surface_count": 0,
+      "first_observed_step": null,
+      "frontier_voxel_count": 0,
+      "last_observed_step": null,
+      "observation_count": 0,
+      "observed_surface_count": 0,
+      "priority": 1,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x3_yp_zn",
+      "status": "UNKNOWN"
+    },
+    {
+      "angular_diversity": null,
+      "bounds_hi_m": [
+        0.30000000000000027,
+        0.13000000000000012,
+        0.6238477631085024
+      ],
+      "bounds_lo_m": [
+        0.07000000000000017,
+        1.1102230246251565e-16,
+        0.5161522368914977
+      ],
+      "coverage": null,
+      "done_surface_count": 0,
+      "first_observed_step": null,
+      "frontier_voxel_count": 0,
+      "last_observed_step": null,
+      "observation_count": 0,
+      "observed_surface_count": 0,
+      "priority": 1,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x4_yp",
+      "status": "UNKNOWN"
+    },
+    {
+      "angular_diversity": null,
+      "bounds_hi_m": [
+        0.30000000000000027,
+        0.049705627484771475,
+        0.5700000000000001
+      ],
+      "bounds_lo_m": [
+        0.07000000000000017,
+        -0.04970562748477143,
+        0.44999999999999996
+      ],
+      "coverage": null,
+      "done_surface_count": 0,
+      "first_observed_step": null,
+      "frontier_voxel_count": 0,
+      "last_observed_step": null,
+      "observation_count": 0,
+      "observed_surface_count": 0,
+      "priority": 1,
+      "priority_basis": "frontier_unresolved>unknown>resolved (planning heuristic)",
+      "region_id": "fus_x4_zn",
+      "status": "UNKNOWN"
+    }
+  ],
+  "robot": {
+    "base_position_m": null,
+    "base_yaw_rad": null,
+    "camera_pose_world_optical": null,
+    "execution_status": null,
+    "frame_age_steps": null,
+    "joint_positions_rad": null,
+    "observation_valid": null,
+    "unavailable": [
+      "current_rgb_ref",
+      "current_depth_visualization_ref",
+      "observation_quality",
+      "frame_age_steps"
+    ]
+  },
+  "snapshot": {
+    "decision_step": 0,
+    "env_version": 0,
+    "evidence_version": 1,
+    "map_version": 1,
+    "remaining_budget": 12,
+    "snapshot_id": "snap_000_map0001",
+    "state_version": 1
+  },
+  "target_map": {
+    "accumulated_points": 14907,
+    "done_voxels": 0,
+    "est_coverage": 0.0,
+    "free_voxels": 1753,
+    "frontier_voxels": 760,
+    "patch_count": 27,
+    "region_count": 48,
+    "res_m": 0.02,
+    "surface_voxels": 760
+  },
+  "worst_patches": [
+    {
+      "centroid_world_m": [
+        -0.42999999999999994,
+        0.013636363636363648,
+        0.620909090909091
+      ],
+      "completeness_score": 0.14871794871794872,
+      "patch_id": "p_10_10_6",
+      "reliability_score": 0.6224803086643039,
+      "status": "under_sampled",
+      "support_observations": 1.0,
+      "undone_fraction": 1.0,
+      "voxel_count": 11
+    },
+    {
+      "centroid_world_m": [
+        -0.09666666666666661,
+        -0.030000000000000027,
+        0.49
+      ],
+      "completeness_score": 0.14871794871794872,
+      "patch_id": "p_12_9_5",
+      "reliability_score": null,
+      "status": "under_sampled",
+      "support_observations": 1.0,
+      "undone_fraction": 1.0,
+      "voxel_count": 3
+    },
+    {
+      "centroid_world_m": [
+        -0.28285714285714286,
+        0.0142857142857143,
+        0.6257142857142858
+      ],
+      "completeness_score": 0.163003663003663,
+      "patch_id": "p_11_10_6",
+      "reliability_score": 0.5894655338378898,
+      "status": "under_sampled",
+      "support_observations": 1.0,
+      "undone_fraction": 1.0,
+      "voxel_count": 14
+    },
+    {
+      "centroid_world_m": [
+        0.47000000000000025,
+        -0.09666666666666668,
+        0.4900000000000001
+      ],
+      "completeness_score": 0.17094017094017094,
+      "patch_id": "p_16_9_5",
+      "reliability_score": 0.5485066763396774,
+      "status": "under_sampled",
+      "support_observations": 1.0,
+      "undone_fraction": 1.0,
+      "voxel_count": 9
+    },
+    {
+      "centroid_world_m": [
+        0.31800000000000006,
+        0.06800000000000006,
+        0.5919999999999999
+      ],
+      "completeness_score": 0.1794871794871795,
+      "patch_id": "p_15_10_6",
+      "reliability_score": 0.7717279603835631,
+      "status": "under_sampled",
+      "support_observations": 1.0,
+      "undone_fraction": 1.0,
+      "voxel_count": 10
+    },
+    {
+      "centroid_world_m": [
+        0.44454545454545474,
+        0.06909090909090915,
+        0.67
+      ],
+      "completeness_score": 0.18508158508158506,
+      "patch_id": "p_16_10_7",
+      "reliability_score": 0.6591424542383457,
+      "status": "under_sampled",
+      "support_observations": 1.0,
+      "undone_fraction": 1.0,
+      "voxel_count": 22
+    },
+    {
+      "centroid_world_m": [
+        0.3326666666666668,
+        0.03133333333333336,
+        0.6593333333333333
+      ],
+      "completeness_score": 0.2041025641025641,
+      "patch_id": "p_15_10_7",
+      "reliability_score": 0.7150147664397519,
+      "status": "under_sampled",
+      "support_observations": 1.0,
+      "undone_fraction": 1.0,
+      "voxel_count": 15
+    },
+    {
+      "centroid_world_m": [
+        -0.12999999999999992,
+        0.016000000000000014,
+        0.63
+      ],
+      "completeness_score": 0.20871794871794874,
+      "patch_id": "p_12_10_6",
+      "reliability_score": 0.37593109018048976,
+      "status": "unreliable",
+      "support_observations": 1.0,
+      "undone_fraction": 1.0,
+      "voxel_count": 10
+    }
+  ]
+}

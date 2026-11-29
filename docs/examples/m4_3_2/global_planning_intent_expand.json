@@ -1,0 +1,63 @@
+{
+  "schema_version": "m4-3.2.gpi.3",
+  "document_version": "FROZEN",
+  "intent_id": "gpi_ep_m432_b1_synth_0001_s015_01",
+  "episode_id": "ep_m432_b1_synth_0001",
+  "episode_step": 15,
+  "intent_type": "EXPAND_CANDIDATES",
+  "rationale": "patch_0002 与 patch_0003 位于机身上侧且只有 cand_0002 覆盖该方向；先扩池寻找同侧更多视角，再比较候选。",
+  "evidence_refs": [
+    {
+      "ref_type": "PATCH",
+      "ref_id": "patch_0002",
+      "id_scope": "WORLD_GRID",
+      "note": "上侧未完成表面",
+      "episode_id": "ep_m432_b1_synth_0001"
+    },
+    {
+      "ref_type": "FRONTIER",
+      "ref_id": "front_0001",
+      "id_scope": "WORLD_GRID",
+      "note": "SURFACE frontier，EVIDENCE_BINS 来源",
+      "episode_id": "ep_m432_b1_synth_0001"
+    }
+  ],
+  "payload": {
+    "candidate_id": null,
+    "strategy": "EXPAND",
+    "target_patch_ids": [
+      "patch_0002",
+      "patch_0003"
+    ],
+    "target_frontier_ids": [
+      "front_0001"
+    ],
+    "reasons": [
+      "上侧方向候选数量不足",
+      "front_0001 仍有 214 个体素前沿"
+    ],
+    "expected_patch_ids": [
+      "patch_0002"
+    ]
+  },
+  "reference_closure": {
+    "snapshot_id": "snap_ep_m432_b1_synth_0001_s015_map0007",
+    "candidate_pool_version": 3,
+    "candidate_ids": [],
+    "closure_status": "CLOSED"
+  },
+  "compilation": {
+    "compile_status": "MAPPABLE",
+    "action_type": "EXPAND_CANDIDATES",
+    "compile_reason": "intent_type=EXPAND_CANDIDATES 直接映射到 ScanDecisionV2 的 EXPAND_CANDIDATES；不带位姿与控制字段",
+    "decision_id": "dec_ep_m432_b1_synth_0001_s015_a00",
+    "deferred_fields": []
+  },
+  "provenance": {
+    "subject": "GLOBAL_PLANNING_INTENT",
+    "producer": "MOCK_AGENT",
+    "synthetic": true,
+    "control_fields_present": false,
+    "model": null
+  }
+}

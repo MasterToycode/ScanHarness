@@ -1,0 +1,41 @@
+# Runtime outputs: regenerated, and runs/ alone is >5 GB of PLY/NPZ/PNG.
+runs/
+agent_memory/
+_frozen/
+_archive/
+_scratch/
+.codegraph/
+
+# Presentation/research media and static inputs (large binaries).
+presentation/
+research/
+sources/
+assets/
+
+# Binary artifacts wherever they appear.
+*.ply
+*.npz
+*.npy
+*.blend
+*.usd
+*.usda
+*.usdc
+*.stl
+*.obj
+*.glb
+*.gltf
+*.pdf
+*.mp4
+*.gif
+*.png
+*.jpg
+*.jpeg
+
+# Python.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# OS.
+Thumbs.db
+desktop.ini

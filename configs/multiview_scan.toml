@@ -1,0 +1,47 @@
+# M1-B1 multi-view RGB-D scan configuration.
+# All lengths are metres; angles are degrees.
+
+[scan]
+label = "m1b1"
+width = 640
+height = 480
+max_updates = 300
+warmup_updates = 5
+
+[scene]
+usd_path = "assets/aircraft_fuselage/isaac/aircraft_fuselage.usd"
+gt_mesh = "assets/aircraft_fuselage/processed/aircraft_fuselage_gt.obj"
+center_world_m = [0.0, 0.0, 0.30]
+ground_size_m = 6.0
+light_intensity = 1000.0
+
+[camera]
+focal_length_m = 0.050
+horizontal_aperture_m = 0.036
+vertical_aperture_m = 0.027
+near_clip_m = 0.01
+far_clip_m = 100.0
+tick_rate_hz = 30.0
+
+[viewpoints]
+long_axis = "auto"
+distance_m = 0.65
+elevation_deg = 25.0
+azimuths_deg = [45.0, 135.0, 225.0, 315.0]
+stations_fraction = [0.55, 0.0, -0.55]
+station_labels = ["front", "mid", "rear"]
+end_distance_m = 0.65
+end_elevation_deg = 12.0
+ground_clearance_m = 0.12
+
+[fusion]
+voxel_size_m = 0.0015
+remove_outliers = false
+outlier_nb_neighbors = 20
+outlier_std_ratio = 2.0
+
+[evaluation]
+sample_count = 50000
+seed = 0
+depth_tolerance_m = 0.008
+region_margin_m = 0.02
