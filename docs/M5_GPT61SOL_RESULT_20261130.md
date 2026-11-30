@@ -79,3 +79,29 @@ GPT-6 用 27 次调用拿到最高 F1，6.1-sol 用 102 次调用在同一召回
 ```
 
 评分器 `git_commit: 40904c2`。
+
+---
+
+## 附录：停止门修复后的复跑（gate4，2026-11-30 22:22）
+
+`runs/m5_v2/m5_H_gpt61sol_aircraft_full_p0_gate4_20261130_222207`，`protocol_status: main`（gate config sha `64d3c2ab…`），命令与上节完全相同，仅 `--label` 改为 `gate4`。
+
+**这一格是门第一次自己停下的一格**：`STOP_NO_PROGRESS`，`allowed: true`，第 55 决策步（45 次执行），5,145 s，42 次 API 调用。终止理由原样记录：`no_progress_streak:4>=4`、`no_progress_flat_frontier:0.005`、`no_progress_undone_left:0.288`（按设计只记录不否决）、`no_progress_not_completion`。墙钟与调用上限（12,000 s / 120 次）都没碰到。
+
+| 指标 | gate1b（125 决策 / 102 调用） | gate4（55 决策 / 42 调用） |
+|---|---:|---:|
+| R@2cm | 0.9541 | **0.9551** |
+| P@2cm | 0.8524 | **0.8889** |
+| F1@2cm | 0.9004 | **0.9208** |
+| R@1%L（3.51 cm） | 0.9850 | 0.9848 |
+| Chamfer-L1 | 10.74 mm | **10.24 mm** |
+| 物理违规步数 | 0 | 0 |
+
+即：调用少 59%、决策少 56%，召回持平（+0.1 pp），精确率 +3.4 pp、F1 +2.0 pp、Chamfer −0.50 mm。
+
+同轮实测的两条更正：
+
+1. prompt 瘦身的收益远小于离线估算。`vlm/api_log.jsonl` 的 prompt_tokens 中位数从 **31,518 → 29,168（−7.5%）**，不是此前按字符数推算的 −35%；5 图→2 图只省下不到 8%，说明该 prompt 的 token 主要在文本（候选行/区域行/历史），后续要省必须删行而不是删图。
+2. 两次作废跑（gate2 / gate3）暴露的是**循环把"模型不合规"当致命错误**，与门无关，已分别修掉：`infeasible` 之后缓存位姿失效被误判为 `robot_state_degraded`（`06fe5a2`）；EXPAND 之后的非法 `STOP_BLOCKED` 直接终止而非本地兜底（`5b63d23`）。
+
+评分器 `git_commit: 5b63d23`；全量单测 2,057 OK。
