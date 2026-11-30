@@ -75,7 +75,7 @@ PREREGISTERED_COMPLETION_V2_CONFIG_SHA256: str | None = (
     # 扫描器产出枯竭 STOP_NO_PROGRESS；绝对 best_gain/growth 退为 legacy）。
     # 修订记录见 configs/COMPLETION_GATE_V2_MAIN_NOTE.md 文末；旧 run 用
     # 旧 sha 复核（6aab3465… = 2026-11-29 轮，52b8828e… = 更早）。
-    "be795c1df081f1b10b612c3bb02d3d2143a9a76bf0af2885579f8130f76847b6"  # configs/completion_gate_v2_main.json
+    "64d3c2abbe6ffdbe1e3e4083872e6a5d8451317216a83a5e57396c2ae1868a10"  # configs/completion_gate_v2_main.json
 )
 
 #: Modules whose exact bytes decide what an M5 run did (P0-3 code manifest).
@@ -1376,4 +1376,5 @@ def _value_of(segment: Any, name: str) -> Any:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 

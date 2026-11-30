@@ -36,9 +36,9 @@
 
 ### 2.3 预算与停止
 
-- 不设步数上限（`--max-steps 0`），统一 `--wall-clock-budget-s 3000`，靠墙钟收口。
-- 完成判定只在 H 臂存在：`--completion-v2-mode enforce --completion-v2-config configs/completion_gate_v2_main.json`（该文件的值与 `CompletionGateV2Config` 默认值逐字节相同，sha256 `0c8d54c...`，运行时会写进 `completion_v2_config_*`）。
-- D 臂只有"模型说 stop"和"墙钟到"两种收口。
+- 不设步数上限（`--max-steps 0`），wall-clock 只作 runaway watchdog（主表不按墙钟对齐，预算轴是动作数 m）；正常收口应由门给出 `COMPLETE` / `STOP_SATURATED` / `STOP_NO_PROGRESS`。
+- 完成判定只在 H 臂存在：`--completion-v2-mode enforce --completion-v2-config configs/completion_gate_v2_main.json`。该 config 与 `CompletionGateV2Config` 的默认值**不再相同**（2026-11-30 重标定后新增了相对增益/前沿/产出枯竭三组字段），权威值以 config 为准，sha256 `64d3c2abbe6ffdbe1e3e4083872e6a5d8451317216a83a5e57396c2ae1868a10`（2026-11-30 轮；历史 `be795c1d…`/`6aab3465…`/`52b8828e…`），运行时会写进 `completion_v2_config_*`。
+- D 臂只有"模型说 stop"和"墙钟到"两种收口；它经 `run_m4_2_live_scan` 传递导入了 gate 模块，但执行路径不构造、不调用它（`completion_v2_config_sha256=None`）。
 - **停止诚实性是独立指标**，不混进覆盖：记录 `termination.code`、`reason`，以及"它宣布完成时是否真的完成"（用离线 GT 判，回看 gate/模型原话）。
 
 ### 2.4 因子切分线（必须写进论文）

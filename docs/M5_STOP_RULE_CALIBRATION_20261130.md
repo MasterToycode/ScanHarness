@@ -19,7 +19,7 @@
 | `best_gain_relative_fraction` | 0.0765 | 相对首窗自身基线的残余收益比例；仅在「有实测折扣」的快照上作否决 |
 | `best_gain_baseline_window` | 3 | 首窗步数（取前 3 个有效 best 的最大值作基线） |
 | `growth_window_steps` | 2 | 前沿收缩/停滯的比较窗口 |
-| `max_frontier_shrink_fraction` | 0.05 | 前沿在窗口内收缩超过 5% 即视为「仍在进展」 |
+| `max_frontier_shrink_fraction` | 0.115 | 本跑前沿体素数的相对变化比例 | 无 | 核心平台 [0.05, 0.18]，取中点 0.115（0.05 只是下边界；0.05/0.08/0.12/0.18 停步完全相同） |
 | `no_progress_window` | 4 | 连续无进展步数阈值 |
 | `no_progress_fraction` | 0.02 | ε = 2% × 本跑首窗新增体素中位数 |
 | `no_progress_initial_window` | 3 | 首窗新增体素样本数 |
@@ -133,12 +133,12 @@ growth_window=2）：
 | 常数 | base | down | up | 最大停步变化 | 说明 |
 |---|---:|---:|---:|---:|---|
 | `best_gain_relative_fraction` | 0.0765 | 0.0612 | 0.0918 | 1 | gate1 40→41（down）；所有格仍停，保留 ≥99.48%（除 chair_r2） |
-| `max_frontier_shrink_fraction` | 0.05 | 0.04 | 0.06 | 0 | 稳定 |
+| `max_frontier_shrink_fraction` | 0.115 | 0.092 | 0.138 | 0 | 稳定 |
 | `no_progress_fraction` | 0.02 | 0.016 | 0.024 | 0 | 稳定 |
 | `max_cross_view_residual_m` | 0.045 | 0.036 | 0.054 | 0 | 稳定 |
 | `best_gain_baseline_window` | 3 | 2 | 4 | 0 | 稳定 |
 | `growth_window_steps` | 2 | 1 | 3 | 1 | mug 17→16/18；chair_r2 27→28；全部仍停且 ≥99% |
-| `no_progress_window` | 4 | 3 | 5 | **19** | **刀锋（仅时间）**：smoke2 44→43/45，gate1b 74→73/93，gfix2 38→37/39；所有变体仍停且 ≥99.9% |
+| `no_progress_window` | 4 | 3 | 5 | **19** | **刀锋（仅时间）**：smoke2 44→43/45，gate1b 74→**55**/93，gfix2 38→37/39；窗口 3 的 gate1b 只保留 **98.14%**（跌破 99%），窗口 5 保留 99.95% 但晚 19 步 |
 | `no_progress_initial_window` | 3 | 2 | 4 | 0 | 稳定 |
 | `prediction_discount_window` | 5 | 4 | 6 | 0 | 稳定 |
 | `prediction_discount_ratio` | 10.0 | 8.0 | 12.0 | 0 | 稳定 |
@@ -147,16 +147,17 @@ growth_window=2）：
 
 `min_retention=0.98776` 在所有变体中都来自 chair_r2 本身，不是任何扰动造成的。
 
-**`no_progress_window` 是唯一超过「±20% 停步变化 ≤3 步」的常数**，如实报告：窗口 3 与 5 都仍使**每一格**
-停下且召回 ≥99.9%，只是 gate1b 的停步从 73→74→93（三个不同但都合法的最早停点）；窗口 6 让 smoke2 永不停，
-窗口 2 让 gate1b 停在 51 步（98.13%，跌破 99%）。在 {2..6} 内不存在两端都有效且更稳的取值，故保留 4，并在
-此点名它是**时间轴上的刀锋常数**，不用于宣称「精确饱和时刻」，只用于「扫描器产出枯竭」的粗停。
+**`no_progress_window` 是唯一超过「±20% 停步变化 ≤3 步」的常数**，如实报告：窗口 3 时 gate1b 停在 **55** 步、
+召回只保留 **98.14%**（跌破 99% 口径，已否决）；窗口 5 停 93、保留 99.95%；窗口 2 是 51/98.13%；
+窗口 6 让 smoke2 永不停。也就是说，**只有窗口 4 同时满足「每格都停 + ≥99%」**，并且在 {2..6} 内不存在两端
+都有效且更稳的取值，故保留 4，并在此点名它是**时间轴上的刀锋常数**，不用于宣称「精确饱和时刻」，
+只用于「扫描器产出枯竭」的粗停。
 
 ## 7. 分集归因（每条停步由哪条规则决定）
 
 以下数字均来自停步快照（`runs/m5_v2/_logs/stop_reports_probe.json` 可复核）：
 
-- **smoke2**（44，NO_PROGRESS）：raw undone 0.2399 ≤0.25、新增体素连续 4 步 < ε=16.7、前沿 3 步变化
+- **smoke2**（44，NO_PROGRESS）：新增体素连续 4 步 < ε=16.7、前沿 3 步变化
   0.86% ≤5%；saturation 被相对增益挡住（best 244.0 vs 0.0765×701=53.6，实测折扣 20.8 故要求相对判据）。
   停步保留 99.73%。
 - **gate1**（40，SATURATED）：raw undone 0.2478 ≤0.25、best 48.6 ≤53.6、实测折扣 21.5、前沿 flat 1.5%、

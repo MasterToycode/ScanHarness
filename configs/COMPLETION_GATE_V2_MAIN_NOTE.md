@@ -79,7 +79,7 @@
 **改了什么**（常数全部无量纲或来自传感器尺度，见 `docs/M5_STOP_RULE_CALIBRATION_20261130.md` §3）：
 
 1. `best_gain` 改为**相对本跑首窗自身基线**的比例（`best_gain_relative_fraction=0.0765`, `best_gain_baseline_window=3`），绝对 `max_best_gain=40` 仅在快照缺 frontier 字段时作 legacy 回退（`reason=legacy_absolute_fallback`）。
-2. `growth` 改为**未解析前沿收缩**（`max_frontier_shrink_fraction=0.05`, `growth_window_steps=2`）；绝对 `max_recent_growth=40` 同样只作回退。
+2. `growth` 改为**未解析前沿收缩**（`max_frontier_shrink_fraction=0.115`, `growth_window_steps=2`）；绝对 `max_recent_growth=40` 同样只作回退。0.115 取自核心平台 `[0.05, 0.18]` 的中点（0.05 是平台下边界、不是中点；两者停步完全相同，取中点只为不在边界上）。
 3. `cross_view_residual` 0.03 → **0.045 m** = 0.02 m 体素边长 + 0.025 m 实测位姿漂移地板（传感器尺度，非拟合）。
 4. 新增 **`STOP_NO_PROGRESS`**：连续 `no_progress_window=4` 步新增 < `no_progress_fraction=0.02` × 自身首窗中位数、且前沿不收缩 → 放行。它表示「扫描器自身产出枯竭」，**永不等于完成**，也不计入完成率分子。
    - 该通道**不以** raw `undone ≤ max_undone` 为前提（2026-11-30 补修）：实测把 gate1b 的 `undone` 钉成 0.31/0.45/0.60/0.80 重放，旧实现三路全部永不停——永久自遮挡超过 25% 的物体会重新退化成「只靠外部预算截断」。现在 `undone` 只写进 reasons（`no_progress_undone_left:x.xxx`），不参与否决；`COMPLETE` 仍保留硬 `max_undone`，因为停下不等于做完。
@@ -102,6 +102,6 @@
 **已知边界（写进报告，不许隐去）**
 
 - `chair r2` 那格停在 27 步、召回保留 98.78% < 99%：之后每步只 0–14 体素、34 次调用只买 +0.45 pp，与 99% 口径冲突。保留该行并标"不达标"，不用同物体另一格顶替。
-- `no_progress_window` 是唯一对 ±20% 敏感（3/4/5 下 gate1b 停步 73/74/93），但没有更稳的取值；两端都仍停且召回保留 ≥99.9%，已在审计文档点名。
+- `no_progress_window` 是唯一对 ±20% 敏感的常数（时间轴，不是物体尺度）：窗口 4→3 时 gate1b 从 74 提前到 **55**、召回保留跌到 **98.14%**（跌破 99% 口径）；4→5 时到 93。窗口 2 是 51/98.13%，窗口 6 让 smoke2 永不停。选择 4 的理由是：它是唯一同时满足「每格都停 + ≥99%」且不延后 19 步的取值；窗口 3 被**明确否决**（不达 99%），不是没试过。该常数只用于「扫描器产出枯竭」的粗停，不用于宣称精确饱和时刻。
 - `undone` 的**分母**仍是 raw；可达性只作用于"纯不可达则降级"，不改分母。这是有意的保守，避免把"没拍到"误报成"拍不到"。
-- 预注册 sha 已随之更新为 `be795c1df081f1b10b612c3bb02d3d2143a9a76bf0af2885579f8130f76847b6`；旧 run 用旧 sha（`6aab3465…` / `52b8828e…`）复核，`protocol_status` 保持 `exploratory`。
+- 预注册 sha 已随之更新为 `64d3c2abbe6ffdbe1e3e4083872e6a5d8451317216a83a5e57396c2ae1868a10`（前沿常数移到平台中点 0.115 后重算；更早两版为 `be795c1d…` = 首版重标定、`6aab3465…` = 2026-11-29 轮、`52b8828e…` = 更早）。旧 run 用旧 sha 复核，`protocol_status` 保持 `exploratory`。

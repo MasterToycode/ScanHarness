@@ -18,7 +18,7 @@
   "best_gain_relative_fraction": 0.0765,
   "best_gain_baseline_window": 3,
   "growth_window_steps": 2,
-  "max_frontier_shrink_fraction": 0.05,
+  "max_frontier_shrink_fraction": 0.115,
   "no_progress_window": 4,
   "no_progress_fraction": 0.02,
   "no_progress_initial_window": 3,
@@ -34,3 +34,4 @@
   "failure_window_steps": 5,
   "version": "m5.completion.v2"
 }
+
