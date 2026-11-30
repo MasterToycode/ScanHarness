@@ -39,3 +39,6 @@ __pycache__/
 # OS.
 Thumbs.db
 desktop.ini
+
+# Runtime artefact: Isaac Sim rewrites this Intel microcode blob in the CWD on startup.
+ucode.elf
