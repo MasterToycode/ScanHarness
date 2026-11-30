@@ -59,6 +59,31 @@ _FAILED_EXECUTION_STATUSES = frozenset(
     {"execution_failed", "failed", "timeout", "invalid_observation", "safety_stopped"}
 )
 
+
+def _stale_pose_reference(record: Any) -> bool | None:
+    """Whether ``record`` ended without refreshing the cached camera pose.
+
+    The four-transform self-check compares live FK against the camera pose cached
+    at the last *fusion*.  Any step that ends without a new map version --
+    refused, infeasible, failed, no-op -- leaves that reference stale by exactly
+    the small motion it still caused, which is not evidence about the robot.
+
+    Measured 2026-11-30 (gate2, aircraft_full): an ``infeasible`` revisit left
+    ``max_abs_delta_m = 0.0270`` m with the base 1.8 mm and 0.29 deg from its
+    cached pose; the gate read that as ``robot_state_degraded`` and ended a
+    healthy episode at decision step 35.  ``None`` means there is no previous
+    step to judge.
+    """
+
+    if record is None:
+        return None
+    if str(getattr(record, "execution_status", "") or "") != "executed_ok":
+        return True
+    try:
+        return int(record.map_version_after) <= int(record.map_version_before)
+    except (TypeError, ValueError):
+        return True
+
 _QUOTA_MARKERS = (
     "429",
     "insufficient_quota",
@@ -4996,20 +5021,11 @@ class AgentScanLoopV2:
             # episode as STOP_UNCERTAIN: a safety stop is never a completion and
             # is never charged against the ordinary motion-failure budget.
             if cfg.safety_gate_enabled:
-                previous_status = (
-                    str(getattr(steps[-1], "execution_status", "") or "")
-                    if steps
-                    else ""
-                )
                 gate = pre_execution_safety(
                     snapshot_dict,
                     max_tilt_deg=float(cfg.max_base_tilt_deg),
                     live_base_pose=self._current_base_pose(),
-                    last_action_failed=(
-                        previous_status in _FAILED_EXECUTION_STATUSES
-                        if previous_status
-                        else None
-                    ),
+                    last_action_failed=_stale_pose_reference(steps[-1] if steps else None),
                 )
                 if not gate["allowed"]:
                     record.execution_status = "safety_stopped"
