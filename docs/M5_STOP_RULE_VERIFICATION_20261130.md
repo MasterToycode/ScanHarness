@@ -1,17 +1,18 @@
-# M5 停止规则独立复核（CompletionGateV2，2026-11-30，修订 3）
+# M5 停止规则独立复核（CompletionGateV2，2026-11-30，修订 4）
 
-**结论：有条件通过。**
+**结论：通过。**
 
 - **gate / config 行为通过**：主三格停步 44 / 40 / 74，召回保留（aligned）**99.71% / 99.83% / 99.95%**；8 格停步 44 / 40 / 74 / 29 / 17 / None / 38 / 27 与改前完全一致；`no_progress_window` 3/4/5 = gate1b **55 / 74 / 93**（保留 **98.14% / 99.95% / 99.95%**），文档已改成 55/98.14 并把窗口 3 标为已否决；`max_frontier_shrink_fraction` 已从 0.05 改成平台中点 **0.115**，±20%（0.092/0.138）8 格停步 0 步；`chair_r2` 27 步 / 98.78% 仍在文档中如实标“不达标”，未被 gfix2 顶替；反向检查、分支审计、D 臂、loop 接线均通过。
-- **剩余条件是 4 处文档 stale**，不改判据；逐条给 file:line，见 §11。
+- **上一轮 4 处文档 stale 已由 `89fca27` 全部修正**；本次只读复核确认四处文字与当前代码/config 一致，没有剩余必修项。
 
-**lead 最后三项的独立复算**：
+**lead 最后四项的独立复算**：
 
 | 项 | lead 的说法 | 我的独立结果 | 判定 |
 |---|---|---|---|
 | 窗口 3/4/5（gate1b） | 55 / 74 / 93；3 = 98.14% 已否决 | **55 / 74 / 93**；保留 **0.981353 / 0.999476 / 0.999476**；recall@stop **0.936333 / 0.953625 / 0.953625**；final 0.954125 | 一致 |
 | frontier 0.115 | 平台中点；8 格停步不变 | 8 格 **44/40/74/29/17/None/38/27**，与 0.05 时完全相同；0.092/0.138 也 0 步 | 一致 |
 | chair_r2 | 保留、标不达标、不顶替 | calibration doc 第 99 行 `27 / 0.9878（不达标，如实保留）`；NOTE 第 99/104 行同样保留；无 gfix2 行覆盖 | 一致 |
+| 4 处 stale 文档 | 已按 file:line 改完 | calibration §5 = 0.115；NOTE 头 = 2026-11-30 / 64d3；protocol 第 128 行 = 不再等于默认值 / 64d3；§5.1 = 历史口径 + 当前注 + 作废声明 | 一致 |
 
 ---
 
@@ -19,20 +20,20 @@
 
 | 对象 | 当前值 |
 |---|---|
-| git HEAD | `37962e0`（`fix(gate): take the frontier constant off the plateau edge; correct the docs`；前一条 `8828181` 是 gate 0C78 + config BE79） |
-| 工作树 | 仅 `?? docs/M5_STOP_RULE_VERIFICATION_20261130.md`；生产代码/config/docs 均已提交，`git diff` 为空 |
+| git HEAD | `89fca27`（`docs(gate): align the four stale statements with the shipped config`；前两条 `37962e0` 把 frontier 改为 0.115，`8828181` 是 gate 0C78 + config BE79） |
+| 工作树 | 本报告在 `89fca27` 入库后再次修订（当前 `M`）；生产代码/config/docs 均已提交，`git diff` 只剩本报告 |
 | `agent_harness/completion_gate_v2.py` | 86,806 bytes，mtime 19:43:22，sha256 `0C78BA59541EF9B539B66BF8E8190A99C4C94767EAB31569A9EE7DB926A7CFCD` |
 | `configs/completion_gate_v2_main.json` | 1,065 bytes，mtime 20:04:30，sha256 `64D3C2ABBE6FFDBE1E3E4083872E6A5D8451317216A83A5E57396C2AE1868A10` |
-| `docs/M5_STOP_RULE_CALIBRATION_20261130.md` | sha256 `F3F9128D575294E43D912C31A51DE368BD3F6526DC3D7E906B6D0F900F07FF83` |
-| `configs/COMPLETION_GATE_V2_MAIN_NOTE.md` | sha256 `9F4AF2B2D4B7E8275D7275BCA84F262D833E47FC514B1DD8171856B143DBDF86` |
-| `docs/M5_EXPERIMENT_PROTOCOL.md` | sha256 `2BE454898B9C2B0E495090AC78E7E3572FAFF17E3A4867F34AA4087B93C5835E` |
+| `docs/M5_STOP_RULE_CALIBRATION_20261130.md` | sha256 `5434427B75AF06876406D228F575C671E0A4B1919EF965C0B4E82CAD7D88215C` |
+| `configs/COMPLETION_GATE_V2_MAIN_NOTE.md` | sha256 `8DD68FC23CFECF5231567023040D787C961A23B2ED33246AC1C43C0E4D3EB156` |
+| `docs/M5_EXPERIMENT_PROTOCOL.md` | sha256 `425D0F6955C8B3FAB5D774FAB71DD8A6B0BC4DDA2FA03E253303B3E62C9AD33B` |
 | `scripts/run_m4_2_live_scan.py` | sha256 `4E473A1CE3A4296EE6C638048F30B877B9E92B60A189CAF8F9E822C5C7591D38` |
 | `runs/m5_v2/_logs/stop_rule_calibration.json`（对方） | 103,489 bytes，mtime 20:05:56，sha256 `418593E058F206F0BBAE465BE745694EBEAAB2EFE43E394D43D538AF0A51350A` |
 | `scripts/verify_stop_rule.py`（本复核） | sha256 `1069CF162CC2BF1308D2B7A73035F41790F8C6C415F17EDC8011D2B8AD72311C` |
 | `tests/test_m5_no_progress_undone.py` | 3,846 bytes，sha256 `772EBD4BAAC8531918C763175508BA9EF1D3A6E2939987049568AA9E11F551C0` |
 | `tests/test_m5_loop_stop_verdicts.py` | sha256 `6BA654312754509E0A09ECC2555EF9375D846A3F62FEAABC2623226660D599F9` |
 
-**提交状态**：`8828181` 提交 gate `0C78…` + config `BE795C1D…`（17 文件）；`37962e0` 提交当前 config `64D3…`、pin `4E47…` 与 NOTE/calibration/protocol 文档（工作树已干净，`git show HEAD:configs/completion_gate_v2_main.json` = 64d3）。因此 `protocol_status=main` 记录的 64d3 可从 HEAD 复现；上一轮的“未提交 config”风险已关闭。`37962e0` 的提交信息说“correct the docs”，但 §11 指出的 4 处 stale 行仍未被改到。
+**提交状态**：`8828181` 提交 gate `0C78…` + config `BE795C1D…`（17 文件）；`37962e0` 提交 config `64D3…`、pin `4E47…` 与部分文档；`89fca27` 修正 §11 的 4 处 stale 文档。当前 `git show HEAD:configs/completion_gate_v2_main.json` = 64d3，`git status` 只剩本报告的修订；`protocol_status=main` 记录的 64d3 可从 HEAD 复现。
 
 **重放方式**：`load_completion_gate_v2(config)` 建配置，持久 `CompletionGateV2` 按 `metadata.decision_step` 升序逐快照 `evaluate_from_snapshot`；首个 `allowed=True` 即停。`note_step` 幂等，重复调用不污染状态。脚本用 `-B` / `PYTHONDONTWRITEBYTECODE=1`，不产生 `__pycache__`，不写任何文件。
 
@@ -49,7 +50,7 @@
 | 1) 窗口 3/4/5 与文档 | **通过** | gate1b 55/74/93；保留 98.1353%/99.9476%/99.9476%；calibration doc §6 第 141/150-152 行已写 55/98.14（已否决）、窗口 5 = 93/99.95%；NOTE 第 105 行同步 55/98.14；与我的重放一致 |
 | 2) frontier 0.115 与 8 格停步 | **通过（行为）** | config、calibration JSON `constants.max_frontier_shrink_fraction.value`、calibration doc 第 22/136 行均为 0.115；8 格 44/40/74/29/17/None/38/27，与 0.05 时完全相同；0.092/0.138 也 0 步；pin 第 78 行 = 64d3 |
 | 3) chair_r2 保留 | **通过** | calibration doc 第 99 行 `27 / 0.9878（不达标，如实保留）`；NOTE 第 99/104 行同样保留“不达标，不用同物体另一格顶替”；无 gfix2 行覆盖、无删行 |
-| 4) protocol 两处新写法 | **部分通过** | 第 40 行“config 不再等于默认值、64d3”正确；第 41 行 D 臂“传递导入、不构造不调用”正确；但第 122 行仍是旧口径（见 §11 条件 3） |
+| 4) protocol 两处新写法 | **通过** | 第 40 行“config 不再等于默认值、64d3”正确；第 41 行 D 臂“传递导入、不构造不调用”正确；第 128 行（原 122）已改成“不再等于默认值，sha 64d3…68a10（历史 6aab/be79/0c8d）”；§5.1 标题改为“2026-11-27 历史口径，2026-11-30 已改”，段首加当前口径注，结论段声明作废 |
 
 ---
 
@@ -189,7 +190,7 @@
 - 当前 config、calibration JSON `constants.max_frontier_shrink_fraction.value`、calibration doc 第 22/136 行都是 **0.115**；`scripts/run_m4_2_live_scan.py:78` 的 pin 也是 **64d3**，与 config 一致。
 - 对方文档 §5 自己写：core（排除 chair_r2）平台 = `[0.05, 0.18]`，`suggested_value_core=0.115`（第 127 行）；0.115 = (0.05+0.18)/2，是平台中点。
 - 行为证据：0.05/0.08/0.12/0.18 停步完全相同；0.115 与 0.05 的 8 格向量完全相同；±20% 0.092/0.138 也 0 步。把 0.05 改成 0.115 没有行为代价。
-- 判定：**P1 已关闭**。唯一残留是 calibration doc §5 第 128-129 行仍写“config 取 0.05 / 三处一致写 0.05”，与本文件第 22/136 行的 0.115 矛盾——这是 §11 条件 1。
+- 判定：**P1 已关闭**。calibration doc §5 第 127-130 行已改成“config 取 0.115（平台中点）”“三处一致写 0.115”，与本文件第 22/136 行一致；`89fca27` 已修。
 
 ---
 
@@ -245,7 +246,7 @@
 ## 9. 与 gate-recalibrate 报告的不一致（>0.3 pp 或 >5 步）
 
 1. **窗口 3 的数字已修**：calibration doc 第 141/150-152 行已从错误的 `74→73/93` / “所有变体 ≥99.9%” 改成 `74→55/93`、`窗口 3 = 98.14%（已否决）`；与我的重放 55 / 0.981353 一致。**这一条已关闭。**
-2. **frontier 的“config 取 0.05”仍 stale**：calibration doc 第 128-129 行仍写“config 取 0.05 / 三处一致写 0.05”，而同文第 22/136 行、config、JSON 都是 0.115。**这不是数值差，是文档内部矛盾**；见 §11 条件 1。
+2. **frontier 的“config 取 0.05”已修**：calibration doc 第 127-130 行现在写“config 取 0.115（平台中点）”“三处一致写 0.115”；与第 22/136 行、config、JSON 一致。**这一条已关闭。**
 3. **`chair_r2` 停步**：对方 `limitations` 旧文写“stops at 28 with 98.78%”；我的重放是 **27** 步、98.776%；calibration doc 第 99 行已写 27。差 1 步、<0.01 pp；不影响结论。
 4. **`mug` 停步**：对方旧 `limitations` 写“stops at 18, retention 99.60%”；我的重放是 **17** 步、99.480%；calibration doc 第 7 节写 17/99.48。差 1 步、0.12 pp；不影响结论。
 5. **`prediction_discount_ratio`**：文档把它列为敏感性常数（“稳定”），但代码中没有比较使用；这项“稳定”没有信息量。
@@ -268,9 +269,9 @@
 
 ---
 
-## 11. 最终判定与必修条件
+## 11. 最终判定
 
-**结论：有条件通过。**
+**结论：通过。**
 
 **gate / config 行为通过**（不需要再改判据）：
 
@@ -280,12 +281,14 @@
 - frontier 0.115 是平台中点，±20% 0 步；绝对 40/40 不决定停步；`chair_r2` 98.78% 保留并标不达标；
 - `min_surface=1e9`、假活跃、假饱和、单快照反向检查均通过；无类别分支；D 臂不调用 gate；loop 已接 `_GATE_STOP_VERDICTS`。
 
-**必修条件（全部是文档一致性，不改 gate 行为）**：
+**上一轮 4 处 stale 的最终确认（`89fca27`）**：
 
-1. **`docs/M5_STOP_RULE_CALIBRATION_20261130.md:127-129`**：仍写“config 取 0.05”“三处（脚本、config、本文）一致写 0.05”。改为：config / JSON / 本文均 **0.115**（平台中点）；删掉“复核报告 §6 指定 0.05”的旧引用。同文第 22/136 行已经是 0.115。
-2. **`configs/COMPLETION_GATE_V2_MAIN_NOTE.md:3-6,10`**：头部仍是“冻结 2026-11-29 / 当前 sha `6aab3465…`”，且第 10 行仍写“与代码默认值逐字段相同”。改为：冻结 **2026-11-30**、当前 sha **`64d3c2ab…`**；第 10 行改成“**不再**与默认值逐字节相同（默认 `max_frontier_shrink_fraction=0.05`，本 config=0.115；默认 `min_surface_voxels=200` 等）”；第 107 行已经是 64d3，可保留。
-3. **`docs/M5_EXPERIMENT_PROTOCOL.md:122`**：仍写“`configs/completion_gate_v2_main.json` = 代码默认值，sha `0c8d54c6…a7e9`”。改为：**不再等于默认值**，sha **`64d3c2ab…`**（历史 `0c8d54c6…`/`6aab3465…`/`be795c1d…`），与同文第 40 行一致。
-4. **`docs/M5_EXPERIMENT_PROTOCOL.md:80,84,90`**：第 5.1 节标题仍叫“物体规模与闸门绝对阈值（2026-11-27 实测）”，表头写 `min_surface_voxels=800`，结论写“`CompletionGateV2` 的绝对阈值是为飞机标定的……`min_region_coverage=0.85` 又建立在 fuselage 形状的区域网格上”。当前实际是 `min_surface_voxels=200`、绝对 40/40 仅 legacy、`generic_spatial` 已替代 aircraft-specific region table。改法二选一：把该节明确标成 **2026-11-27 历史口径**，并在开头加“2026-11-30 后：min_surface=200、绝对阈值仅 legacy、region grid 已 generic_spatial”；或直接按当前值重写。不能让它作为“当前限制”被引用。
+| # | file:line | 当前文字 | 与代码/config 一致 |
+|---:|---|---|---|
+| 1 | `docs/M5_STOP_RULE_CALIBRATION_20261130.md:127-130` | “config 取 0.115（平台中点）”“三处一致写 0.115”；0.05 只标为下边界 | 一致（config=0.115） |
+| 2 | `configs/COMPLETION_GATE_V2_MAIN_NOTE.md:3-10` | 冻结 2026-11-30；当前 sha `64d3c2ab…`；第 10 行“不再与默认值相同，config frontier=0.115 vs 默认 0.05，权威值是 config” | 一致（git HEAD config=64d3） |
+| 3 | `docs/M5_EXPERIMENT_PROTOCOL.md:128` | “已不等于代码默认值，sha `64d3c2ab…68a10`；历史 6aab/be79/0c8d” | 一致（同文 40 行、pin 均 64d3） |
+| 4 | `docs/M5_EXPERIMENT_PROTOCOL.md:80-96` | 标题“2026-11-27 历史口径，2026-11-30 已改”；段首当前注（min_surface=200、绝对 40/40 仅 legacy、region grid 已 generic_spatial）；结论段标历史限制并声明作废 | 一致（表头 `800` 仅作历史表） |
 
 **建议但非阻塞**：
 
@@ -293,7 +296,7 @@
 - `prediction_discount_ratio` 未使用：删除或实现，避免“敏感性 0”被误读为稳定。
 - 若验收要求“零绝对体素阈值”，删除 `max_best_gain` / `max_recent_growth` 的 legacy 回退；当前证据表明它们不决定本批停步，但代码里仍存在绝对 40。
 
-**条件 1–4 是文档修正；完成后可改判“通过”。提交一致性（原条件 5）已由 `37962e0` 关闭。**
+**没有剩余必修项。** 本报告在 `89fca27` 入库后改成了“通过”，需要 lead 再补一次提交（只改本报告，不改代码/config）。
 
 ---
 
@@ -316,7 +319,7 @@ $env:PYTHONDONTWRITEBYTECODE='1'
 & D:\isaac\sim62\Scripts\python.exe -B -m unittest tests.test_m5_no_progress_undone tests.test_m5_loop_stop_verdicts -v
 ```
 
-**只读声明**：本代理只写了 `scripts/verify_stop_rule.py` 与本报告；未改生产代码、未改测试、未改 config、未 commit，未跑 Isaac，未调 API。`8828181`（gate 0C78 + config BE79）与 `37962e0`（config 64d3 + pin + 文档）都是协作方提交，不是本代理的 commit；本报告仍为 untracked。
+**只读声明**：本代理只写了 `scripts/verify_stop_rule.py` 与本报告；未改生产代码、未改测试、未改 config、未 commit，未跑 Isaac，未调 API。`8828181`（gate 0C78 + config BE79）、`37962e0`（config 64d3 + pin + 文档）、`89fca27`（4 处文档修正）都是协作方提交，不是本代理的 commit；本报告在 `89fca27` 入库后改成“通过”，当前 `M`，需 lead 补一次提交。
 
 ---
 
