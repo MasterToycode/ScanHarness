@@ -53,7 +53,7 @@ def _metric(value):
 
 
 def _one_sided_snapshot(*, undone=0.10, directional=0.40, region_coverage=0.30,
-                        high_value=None, best_gain=0.0, growth=0.0,
+                        boundary=0.10, high_value=None, best_gain=0.0, growth=0.0,
                         decision_step=12, failed_candidates=None,
                         budget_exhausted=None):
     """A wrist-camera scan of one side: full quality, partial coverage.
@@ -72,9 +72,11 @@ def _one_sided_snapshot(*, undone=0.10, directional=0.40, region_coverage=0.30,
         "region_coverage_fraction": region_coverage,
         "region_index": [
             {"region_id": "axis0_0", "status": "WELL_RECONSTRUCTED",
-             "observed_surface_count": 30, "expected_presence": 0.9},
+             "observed_surface_count": 30, "expected_presence": 0.9,
+             "feasible_candidate_count": 1},
             {"region_id": "axis0_1", "status": "WELL_RECONSTRUCTED",
-             "observed_surface_count": 25, "expected_presence": 0.9},
+             "observed_surface_count": 25, "expected_presence": 0.9,
+             "feasible_candidate_count": 1},
         ],
     }
     if high_value is not None:
@@ -91,7 +93,7 @@ def _one_sided_snapshot(*, undone=0.10, directional=0.40, region_coverage=0.30,
                 "surface_voxel_count": _metric(1000.0),
                 "direction_coverage": _metric(directional),
                 "well_observed_patch_fraction": _metric(0.80),
-                "boundary_fraction": _metric(0.10),
+                "boundary_fraction": _metric(boundary),
                 "sampling_adequacy": _metric(0.90),
                 "support_observations": _metric(6.0),
             },
@@ -176,21 +178,31 @@ class TestSingleSidedScanCanComplete(unittest.TestCase):
 # 2. saturation is a stop, never completion
 # --------------------------------------------------------------------------- #
 class TestSaturationIsAStopNotCompletion(unittest.TestCase):
-    def test_unfinished_but_valueless_snapshot_stops_saturated(self):
-        verdict = evaluate_from_snapshot(_one_sided_snapshot(undone=0.60))
+    def test_unfinished_snapshot_does_not_saturate_on_raw_undone(self):
+        # Even with reachability evidence (the residue looks unreachable-only),
+        # a raw undone of 0.60 is not a stop authority: the exemption is a proxy,
+        # not a denominator repair, and STOP_NO_PROGRESS is the separate
+        # capability-exhaustion channel.
+        verdict = evaluate_from_snapshot(
+            _one_sided_snapshot(undone=0.60, boundary=0.30))
+        self.assertEqual(verdict.status, VERDICT_INCOMPLETE)
+        self.assertFalse(verdict.allowed)
+        self.assertIn("evidence_failed:quality", verdict.reasons)
+
+    def test_valueless_snapshot_with_clean_undone_stops_saturated(self):
+        verdict = evaluate_from_snapshot(
+            _one_sided_snapshot(undone=0.10, boundary=0.30))
         self.assertEqual(verdict.status, VERDICT_SATURATED)
         self.assertNotEqual(verdict.status, VERDICT_COMPLETE)
-        self.assertTrue(verdict.allowed)  # the run may end ...
-        self.assertIn("undone_surface_above_max:0.600", verdict.reasons)
+        self.assertTrue(verdict.allowed)
         self.assertIn("saturated_not_completion", verdict.reasons)
-        self.assertIn("saturated_best_feasible_gain:0.0", verdict.reasons)
-        self.assertIn("saturated_recent_growth:0.0", verdict.reasons)
         self.assertIn("saturated_high_value_unobserved:0", verdict.reasons)
         self.assertIn("Saturation is not completion", verdict.summary)
         self.assertIn("STOP_SATURATED", verdict.summary)
 
     def test_saturation_needs_no_stable_rounds(self):
-        verdict = evaluate_from_snapshot(_one_sided_snapshot(undone=0.60))
+        verdict = evaluate_from_snapshot(
+            _one_sided_snapshot(undone=0.10, boundary=0.30))
         self.assertEqual(verdict.stable_count, 0)
 
     def test_missing_evidence_outranks_saturation(self):
@@ -211,8 +223,14 @@ class TestSaturationIsAStopNotCompletion(unittest.TestCase):
         self.assertFalse(verdict.allowed)
 
     def test_pending_high_value_region_keeps_the_run_incomplete(self):
-        verdict = evaluate_from_snapshot(
-            _one_sided_snapshot(undone=0.60, high_value=3.0))
+        snapshot = _one_sided_snapshot(undone=0.60, high_value=3.0)
+        snapshot["metadata"]["region_index"] += [
+            {"region_id": f"hv{i}", "status": "UNOBSERVED",
+             "observed_surface_count": 0, "expected_presence": 0.9,
+             "feasible_candidate_count": 1}
+            for i in range(3)
+        ]
+        verdict = evaluate_from_snapshot(snapshot)
         self.assertEqual(verdict.status, VERDICT_INCOMPLETE)
         self.assertFalse(verdict.allowed)
         self.assertIn("high_value_unobserved_above_max:3", verdict.reasons)

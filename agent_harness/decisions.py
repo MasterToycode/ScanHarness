@@ -300,6 +300,33 @@ class ValidationIssue:
     code: str
     message: str
     severity: str = "error"  # "error" | "warning"
+    #: M5 decision hygiene: True when the *snapshot* cannot satisfy the action
+    #: (the named target does not exist / cannot be served), so asking the same
+    #: policy again for the same snapshot would be rejected identically.  False
+    #: means the model expressed something wrong (missing field, control field,
+    #: fabricated candidate id) and a retry can still succeed.
+    structural: bool = False
+
+
+#: Rejection codes the loop must not retry: the current snapshot has no such
+#: target, so a second identical request fails for the same reason.  A
+#: fabricated ``unknown_candidate`` / missing field / control field stays
+#: retryable: the model can pick a valid row on the next attempt.
+STRUCTURAL_REJECTION_CODES: frozenset[str] = frozenset(
+    {
+        # REVISIT_REGION: no candidate serves the named patches/regions, or the
+        # candidates that do were all rejected / never feasibility-checked.
+        "no_candidate_for_revisit",
+        "no_feasible_candidate_for_revisit",
+        "candidate_infeasible",
+        "feasibility_not_checked",
+        # named ids are not snapshot content
+        "unknown_patch",
+        "unknown_region",
+        # EXPAND_CANDIDATES without any region/frontier target to expand around
+        "expand_targets_missing",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -317,11 +344,22 @@ class ValidationResult:
     def warnings(self) -> tuple[ValidationIssue, ...]:
         return tuple(i for i in self.issues if i.severity == "warning")
 
+    @property
+    def structural_errors(self) -> tuple[ValidationIssue, ...]:
+        """Errors the same snapshot cannot satisfy, however often it is asked."""
+
+        return tuple(i for i in self.errors if i.structural)
+
     def as_dict(self) -> dict[str, Any]:
         return {
             "ok": bool(self.ok),
             "issues": [
-                {"code": i.code, "message": i.message, "severity": i.severity}
+                {
+                    "code": i.code,
+                    "message": i.message,
+                    "severity": i.severity,
+                    "structural": bool(i.structural),
+                }
                 for i in self.issues
             ],
             "fallbacks": list(self.fallbacks),
@@ -551,6 +589,18 @@ class DecisionValidator:
         check("action_payload", lambda: self._check_action_payload(decision))
         check("stop_evidence", lambda: self._check_stop_evidence(decision))
         check("blocked_evidence", lambda: self._check_blocked_evidence(decision))
+
+        # M5 decision hygiene: tag the retry class once, centrally, so every
+        # check keeps constructing plain issues (and positional constructions in
+        # older code/tests stay valid).
+        issues = [
+            ValidationIssue(
+                i.code, i.message, i.severity, i.code in STRUCTURAL_REJECTION_CODES
+            )
+            if i.code in STRUCTURAL_REJECTION_CODES and not i.structural
+            else i
+            for i in issues
+        ]
 
         errors = [i for i in issues if i.severity == "error"]
         fallbacks: list[str] = []
@@ -995,6 +1045,7 @@ __all__ = [
     "ValidationResult",
     "DecisionInvalid",
     "DecisionValidator",
+    "STRUCTURAL_REJECTION_CODES",
     "control_field_hits",
     "iter_key_paths",
     "make_decision",

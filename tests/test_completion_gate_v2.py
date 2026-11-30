@@ -16,6 +16,7 @@ from agent_harness.completion_gate_v2 import (
     VERDICT_BLOCKED,
     VERDICT_COMPLETE,
     VERDICT_INCOMPLETE,
+    VERDICT_NO_PROGRESS,
     VERDICT_STOP_BUDGET,
     VERDICT_STOP_EXECUTION_FAILURE,
     VERDICT_SATURATED,
@@ -28,6 +29,7 @@ from agent_harness.completion_gate_v2 import (
     QualityEvidence,
     ResidualValueEvidence,
     StructuralEvidence,
+    _region_stats,
     evaluate_from_snapshot,
 )
 
@@ -204,8 +206,8 @@ def _snapshot(**overrides):
         },
         "candidate_views": {
             "candidate_list": [
-                {"candidate_id": "cand_1", "feasible": True, "predicted_surface_gain": 10.0},
-                {"candidate_id": "cand_2", "feasible": True, "predicted_surface_gain": 4.0},
+                {"candidate_id": "cand_1", "feasible": True, "predicted_surface_gain": 0.0},
+                {"candidate_id": "cand_2", "feasible": True, "predicted_surface_gain": 0.0},
             ],
         },
         "agent_history": {
@@ -252,6 +254,22 @@ class TestConstants(unittest.TestCase):
         self.assertFalse(cfg.strict_coverage_gate)
         self.assertEqual(cfg.failure_window_steps, 5)
         self.assertEqual(cfg.version, GATE_VERSION)
+
+    def test_calibrated_stop_constants(self):
+        """Constants come from scripts/calibrate_stop_rule.py, not from feel."""
+
+        cfg = CompletionGateV2Config()
+        self.assertEqual(cfg.best_gain_relative_fraction, 0.0765)
+        self.assertEqual(cfg.best_gain_baseline_window, 3)
+        self.assertEqual(cfg.growth_window_steps, 2)
+        self.assertEqual(cfg.max_frontier_shrink_fraction, 0.05)
+        self.assertEqual(cfg.no_progress_window, 4)
+        self.assertEqual(cfg.no_progress_fraction, 0.02)
+        self.assertEqual(cfg.no_progress_initial_window, 3)
+        self.assertEqual(cfg.prediction_discount_window, 5)
+        self.assertEqual(cfg.prediction_discount_ratio, 10.0)
+        # 0.02 m voxel edge + 0.025 m measured pose-drift floor.
+        self.assertEqual(cfg.max_cross_view_residual_m, 0.045)
 
     def test_config_is_frozen(self):
         cfg = CompletionGateV2Config()
@@ -748,7 +766,12 @@ class TestSnapshotAdapter(unittest.TestCase):
         first = evaluate_from_snapshot(_snapshot(), gate=gate)
         self.assertEqual(first.status, VERDICT_INCOMPLETE)
         self.assertIn("awaiting_stable_rounds:1/2", first.reasons)
-        second = evaluate_from_snapshot(_snapshot(), gate=gate)
+        # The second round's predicted gain must have fallen below this run's own
+        # 7.65% opening fraction; COMPLETE is a stronger claim than a stop.
+        depleted = _snapshot()
+        depleted["candidate_views"]["candidate_list"] = [
+            {"candidate_id": "cand_1", "feasible": True, "predicted_surface_gain": 0.5}]
+        second = evaluate_from_snapshot(depleted, gate=gate)
         self.assertEqual(second.status, VERDICT_COMPLETE)
         self.assertTrue(second.allowed)
 
@@ -846,6 +869,262 @@ class TestSnapshotAdapter(unittest.TestCase):
 
         verdict = evaluate_from_snapshot(Snapshot())
         self.assertEqual(verdict.status, VERDICT_INCOMPLETE)
+
+
+# --------------------------------------------------------------------------- #
+# relative residual value (fix for max_best_gain comparing a prediction)
+# --------------------------------------------------------------------------- #
+class TestRelativeResidualValue(unittest.TestCase):
+    def test_relative_gain_is_diagnostic_without_measured_discount(self):
+        # Legacy snapshots carry no measured prediction discount; the ratio is
+        # unverified there, so it must not veto (aircraft_s3 / mug / chair_r2).
+        evidence = _residual(best_feasible_surface_gain=150.0,
+                             first_feasible_surface_gain=700.0,
+                             frontier_shrink_fraction=0.02, frontier_window=3.0)
+        self.assertEqual(evidence.status, EVIDENCE_PASS)
+        self.assertIn("gain_unmeasured_prediction:diagnostic", evidence.reasons)
+
+    def test_measured_relative_gain_below_fraction_passes_above_absolute(self):
+        evidence = _residual(best_feasible_surface_gain=50.0,
+                             first_feasible_surface_gain=700.0,
+                             measured_gain_discount=2.0,
+                             frontier_shrink_fraction=0.02, frontier_window=3.0)
+        self.assertEqual(evidence.status, EVIDENCE_PASS)
+        self.assertIn("gain_relative_depleted", evidence.reasons)
+
+    def test_measured_relative_gain_above_fraction_fails(self):
+        evidence = _residual(best_feasible_surface_gain=150.0,
+                             first_feasible_surface_gain=700.0,
+                             measured_gain_discount=2.0,
+                             frontier_shrink_fraction=0.02, frontier_window=3.0)
+        self.assertEqual(evidence.status, EVIDENCE_FAIL)
+        self.assertIn("best_gain_above_relative:150.0", evidence.reasons)
+        self.assertNotIn("best_gain_above_max:150.0", evidence.reasons)
+
+    def test_absolute_cap_is_legacy_only(self):
+        # Only a snapshot with no frontier field at all may consult the old cap.
+        self.assertEqual(
+            _residual(best_feasible_surface_gain=39.0,
+                      first_feasible_surface_gain=None).status, EVIDENCE_PASS)
+        evidence = _residual(best_feasible_surface_gain=41.0,
+                             first_feasible_surface_gain=None)
+        self.assertEqual(evidence.status, EVIDENCE_FAIL)
+        self.assertIn("legacy_absolute_fallback:best_gain", evidence.reasons)
+
+    def test_absolute_cap_is_ignored_when_the_frontier_is_present(self):
+        evidence = _residual(best_feasible_surface_gain=150.0,
+                             first_feasible_surface_gain=700.0,
+                             frontier_shrink_fraction=0.02, frontier_window=3.0,
+                             measured_gain_discount=2.0)
+        self.assertEqual(evidence.status, EVIDENCE_FAIL)
+        self.assertIn("best_gain_above_relative:150.0", evidence.reasons)
+        self.assertNotIn("best_gain_above_max:150.0", evidence.reasons)
+
+
+# --------------------------------------------------------------------------- #
+# growth -> unobserved-frontier contraction
+# --------------------------------------------------------------------------- #
+class TestFrontierProgress(unittest.TestCase):
+    def test_shrinking_frontier_fails_even_when_voxel_growth_is_small(self):
+        evidence = _residual(frontier_shrink_fraction=0.20, frontier_window=3.0,
+                             recent_surface_growth_voxels=1.0)
+        self.assertEqual(evidence.status, EVIDENCE_FAIL)
+        self.assertIn("frontier_still_shrinking:0.200", evidence.reasons)
+
+    def test_frontier_growth_also_counts_as_progress(self):
+        # Symmetric: a growing frontier is not "flat", so a stop is premature.
+        evidence = _residual(frontier_shrink_fraction=-0.20, frontier_window=3.0)
+        self.assertEqual(evidence.status, EVIDENCE_FAIL)
+        self.assertIn("frontier_still_shrinking:-0.200", evidence.reasons)
+
+    def test_flat_frontier_passes_even_when_raw_growth_is_large(self):
+        # The old max_recent_growth vetoed any productive view; a flat frontier
+        # means the map is finished regardless of how many noise voxels landed.
+        evidence = _residual(frontier_shrink_fraction=0.02, frontier_window=3.0,
+                             recent_surface_growth_voxels=500.0)
+        self.assertEqual(evidence.status, EVIDENCE_PASS)
+        self.assertIn("frontier_flat:0.020", evidence.reasons)
+
+    def test_legacy_growth_fallback_without_a_frontier(self):
+        self.assertEqual(
+            _residual(recent_surface_growth_voxels=39.0).status, EVIDENCE_PASS)
+        self.assertEqual(
+            _residual(recent_surface_growth_voxels=41.0).status, EVIDENCE_FAIL)
+
+
+# --------------------------------------------------------------------------- #
+# STOP_NO_PROGRESS
+# --------------------------------------------------------------------------- #
+def _no_progress_residual(**overrides):
+    data = dict(
+        best_feasible_surface_gain=200.0,
+        first_feasible_surface_gain=700.0,
+        no_progress_streak=4.0,
+        no_progress_epsilon=16.0,
+        no_progress_frontier_shrink_fraction=0.01,
+        measured_gain_discount=2.0,
+    )
+    data.update(overrides)
+    return _residual(**data)
+
+
+class TestNoProgressStop(unittest.TestCase):
+    def test_plateau_is_a_stop_with_unmet_coverage(self):
+        gate = CompletionGateV2()
+        verdict = _evaluate(
+            gate, step=20,
+            coverage=_coverage(undone_surface_fraction=0.10,
+                               high_value_unobserved_count=6.0),
+            residual=_no_progress_residual())
+        self.assertEqual(verdict.status, VERDICT_NO_PROGRESS)
+        self.assertTrue(verdict.allowed)
+        self.assertIn("no_progress_streak:4>=4", verdict.reasons)
+        self.assertIn("no_progress_not_completion", verdict.reasons)
+        self.assertNotEqual(verdict.status, VERDICT_COMPLETE)
+
+    def test_streak_below_the_window_keeps_scanning(self):
+        gate = CompletionGateV2()
+        verdict = _evaluate(
+            gate, step=20,
+            coverage=_coverage(undone_surface_fraction=0.10,
+                               high_value_unobserved_count=6.0),
+            residual=_no_progress_residual(no_progress_streak=3.0))
+        self.assertEqual(verdict.status, VERDICT_INCOMPLETE)
+        self.assertFalse(verdict.allowed)
+
+    def test_frontier_still_shrinking_blocks_the_no_progress_stop(self):
+        gate = CompletionGateV2()
+        verdict = _evaluate(
+            gate, step=20,
+            coverage=_coverage(undone_surface_fraction=0.10,
+                               high_value_unobserved_count=6.0),
+            residual=_no_progress_residual(no_progress_frontier_shrink_fraction=0.2))
+        self.assertEqual(verdict.status, VERDICT_INCOMPLETE)
+        self.assertFalse(verdict.allowed)
+
+    def test_step_floor_blocks_the_no_progress_stop(self):
+        gate = CompletionGateV2()
+        verdict = _evaluate(
+            gate, step=11,
+            coverage=_coverage(undone_surface_fraction=0.10,
+                               high_value_unobserved_count=6.0),
+            residual=_no_progress_residual())
+        self.assertEqual(verdict.status, VERDICT_INCOMPLETE)
+        self.assertNotEqual(verdict.status, VERDICT_NO_PROGRESS)
+
+    def test_snapshot_replay_reaches_no_progress_and_never_complete(self):
+        gate = CompletionGateV2()
+
+        def snapshot(step, new_surface):
+            payload = _snapshot()
+            payload["metadata"]["decision_step"] = step
+            payload["metadata"]["band_coverage"] = {"axis0_0": 0.90, "axis0_1": 0.80}
+            payload["reconstruction_evidence"]["exploration"][
+                "undone_surface_fraction"] = {
+                    "value": 0.10, "availability": "available"}
+            payload["metadata"]["region_index"] = [
+                {"region_id": "r0", "status": "WELL_RECONSTRUCTED",
+                 "observed_surface_count": 30, "expected_presence": 0.9,
+                 "feasible_candidate_count": 1}] + [
+                {"region_id": f"r{i}", "status": "UNOBSERVED",
+                 "observed_surface_count": 0, "expected_presence": 0.9,
+                 "feasible_candidate_count": 1}
+                for i in range(1, 4)
+            ]
+            payload["reconstruction_evidence"]["exploration"][
+                "surface_frontier_voxels"] = {
+                    "value": 1000.0, "availability": "available"}
+            payload["candidate_views"]["candidate_list"] = [
+                {"candidate_id": "cand_1", "feasible": True,
+                 "predicted_surface_gain": 100.0 if step < 3 else 0.5}]
+            payload["agent_history"]["recent_decisions"] = [
+                {"actual_new_surface_voxels": float(new_surface),
+                 "predicted_new_surface_voxels": 200.0},
+                {"actual_new_surface_voxels": float(new_surface),
+                 "predicted_new_surface_voxels": 200.0},
+            ]
+            return payload
+
+        statuses = []
+        for step in range(0, 21):
+            new_surface = 5.0 if step < 3 else 0.0
+            statuses.append(evaluate_from_snapshot(snapshot(step, new_surface),
+                                                   gate=gate).status)
+        self.assertNotIn(VERDICT_COMPLETE, statuses)
+        self.assertIn(VERDICT_NO_PROGRESS, statuses)
+        first = statuses.index(VERDICT_NO_PROGRESS)
+        self.assertGreaterEqual(first, 12)
+
+
+# --------------------------------------------------------------------------- #
+# reachability: unreachable residue is diagnostic, reachable residue vetoes
+# --------------------------------------------------------------------------- #
+class TestCoverageReachability(unittest.TestCase):
+    def test_unreachable_only_undo_become_a_diagnostic(self):
+        evidence = _coverage(undone_surface_fraction=0.60,
+                             undone_is_unreachable_only=True)
+        self.assertEqual(evidence.status, EVIDENCE_PASS)
+        self.assertIn("non_veto:undone_unreachable_only:0.600", evidence.reasons)
+        self.assertEqual(
+            _coverage(undone_surface_fraction=0.60).status, EVIDENCE_FAIL)
+
+    def test_region_stats_split_all_from_reachable(self):
+        config = CompletionGateV2Config()
+        rows = [
+            {"region_id": "a", "status": "WELL_RECONSTRUCTED",
+             "observed_surface_count": 10, "expected_presence": 0.9,
+             "feasible_candidate_count": 2},
+            {"region_id": "b", "status": "UNOBSERVED",
+             "observed_surface_count": 0, "expected_presence": 0.8,
+             "feasible_candidate_count": 0},
+            {"region_id": "c", "status": "UNOBSERVED",
+             "observed_surface_count": 0, "expected_presence": 0.9,
+             "feasible_candidate_count": 3},
+        ]
+        stats = _region_stats({"region_index": rows}, config)
+        self.assertEqual(stats[0], 2.0)   # unobserved
+        self.assertEqual(stats[1], 2.0)   # high-value anywhere
+        self.assertEqual(stats[2], 1.0)   # high-value reachable
+        self.assertTrue(stats[4])
+
+    def test_reachability_evidence_keeps_only_reachable_high_value(self):
+        snapshot = _snapshot()
+        snapshot["metadata"]["high_value_unobserved_count"] = 4.0
+        snapshot["metadata"]["region_index"] = [
+            {"region_id": "a", "status": "WELL_RECONSTRUCTED",
+             "observed_surface_count": 10, "expected_presence": 0.9,
+             "feasible_candidate_count": 2},
+            {"region_id": "b", "status": "UNOBSERVED",
+             "observed_surface_count": 0, "expected_presence": 0.9,
+             "feasible_candidate_count": 0},
+            {"region_id": "c", "status": "UNOBSERVED",
+             "observed_surface_count": 0, "expected_presence": 0.9,
+             "feasible_candidate_count": 0},
+            {"region_id": "d", "status": "UNOBSERVED",
+             "observed_surface_count": 0, "expected_presence": 0.9,
+             "feasible_candidate_count": 0},
+        ]
+        verdict = evaluate_from_snapshot(snapshot)
+        coverage = verdict.as_dict()["evidence"][0]
+        self.assertEqual(coverage["status"], EVIDENCE_PASS)
+        self.assertIn("non_veto:unreachable_high_value_excluded:4", coverage["reasons"])
+
+    def test_reachable_high_value_vetoes(self):
+        snapshot = _snapshot()
+        snapshot["metadata"]["region_index"] = [
+            {"region_id": "a", "status": "WELL_RECONSTRUCTED",
+             "observed_surface_count": 10, "expected_presence": 0.9,
+             "feasible_candidate_count": 2},
+        ] + [
+            {"region_id": f"u{i}", "status": "UNOBSERVED",
+             "observed_surface_count": 0, "expected_presence": 0.9,
+             "feasible_candidate_count": 1}
+            for i in range(3)
+        ]
+        verdict = evaluate_from_snapshot(snapshot)
+        coverage = verdict.as_dict()["evidence"][0]
+        self.assertEqual(coverage["status"], EVIDENCE_FAIL)
+        self.assertIn("high_value_unobserved_above_max:3", coverage["reasons"])
 
 
 if __name__ == "__main__":

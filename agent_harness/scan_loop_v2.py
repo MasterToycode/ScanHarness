@@ -85,6 +85,13 @@ _EXECUTABLE = (DecisionAction.SELECT_VIEW, DecisionAction.REVISIT_REGION)
 #: module, so the default travels as a module constant.
 VALIDATOR_FALLBACK_AFTER = 3
 
+#: M5 decision hygiene: consecutive ``structural`` validator rejections (the
+#: snapshot has no such target, see ``decisions.STRUCTURAL_REJECTION_CODES``)
+#: after which another model call cannot change the answer.  Two are enough:
+#: the first rejection already proved the target missing, the second confirms
+#: the retry; a third paid call would be rejected identically.
+_STRUCTURAL_REJECTION_LIMIT = 2
+
 #: How many recent fallback picks are remembered so the "best feasible candidate"
 #: is never re-executed while the pool is unchanged.
 _FALLBACK_REPEAT_WINDOW = 6
@@ -156,6 +163,14 @@ _FAILED_CANDIDATE_COOLDOWN_KEY = "failed_candidate_cooldown"
 #: A literal, not an import: the gate module is changed in parallel and the loop
 #: must not depend on a constant that may not exist yet.
 _GATE_SATURATED_STATUS = "STOP_SATURATED"
+
+#: Completion-gate verdict for "the scanner's own yield collapsed while the
+#: unobserved frontier stayed flat".  Also a stop, also never a completion; kept
+#: separate from SATURATED so the episode record says which reason fired.
+_GATE_NO_PROGRESS_STATUS = "STOP_NO_PROGRESS"
+
+#: Every gate verdict that ends the run without claiming completion.
+_GATE_STOP_VERDICTS = (_GATE_SATURATED_STATUS, _GATE_NO_PROGRESS_STATUS)
 
 
 def _failed_candidate_history(
@@ -612,22 +627,33 @@ def _gate_saturation_termination(
     snapshot: Mapping[str, Any] | None,
     failures: int,
 ) -> dict[str, Any] | None:
-    """Termination payload for the gate's ``STOP_SATURATED`` verdict, else ``None``.
+    """Termination payload for the gate's stop verdicts, else ``None``.
 
-    Saturation means "gain and growth are flat and no high-value unobserved
-    region is left, but the reconstruction is *not* complete".  ``completed`` is
-    therefore pinned to ``False`` so no downstream report can resell a
-    saturated episode as a finished one.  Any other status (including the
-    complete/blocked verdicts) returns ``None``, which is also why the caller's
-    branch stays inert when the gate is disabled.
+    Two verdicts mean "stop, but the reconstruction is *not* complete":
+    ``STOP_SATURATED`` (residual value spent) and ``STOP_NO_PROGRESS`` (the
+    scanner's own yield collapsed while the frontier stayed flat).  ``completed``
+    is pinned to ``False`` for both so no downstream report can resell a stopped
+    episode as a finished one.  Any other status returns ``None``, which is also
+    why the caller's branch stays inert when the gate is disabled.
     """
 
-    if str(gate_status or "") != _GATE_SATURATED_STATUS:
+    status = str(gate_status or "")
+    if status not in _GATE_STOP_VERDICTS:
         return None
+    if status == _GATE_NO_PROGRESS_STATUS:
+        reason = (
+            "completion gate reported that consecutive steps added almost no new "
+            "surface while the unobserved frontier stayed flat; this is a stop, "
+            "not a completion"
+        )
+    else:
+        reason = (
+            "completion gate reported gain/growth saturation with no high-value "
+            "unobserved region; this is a stop, not a completion"
+        )
     payload = _termination_payload(
-        _GATE_SATURATED_STATUS,
-        "completion gate reported gain/growth saturation with no high-value "
-        "unobserved region; this is a stop, not a completion",
+        status,
+        reason,
         step=step,
         stop_report=stop_report,
         snapshot=snapshot,
@@ -3315,6 +3341,10 @@ class AgentScanLoopV2:
         # across steps because a rejected step is not a decision step (the loop
         # advances the step counter and retries).  Reset when any decision passes.
         validator_rejections = 0
+        # M5 decision hygiene: consecutive rejections whose issue is structural
+        # (the snapshot has no such target).  ``_STRUCTURAL_REJECTION_LIMIT`` of
+        # them spend the existing local fallback instead of a third API call.
+        structural_rejections = 0
         stale_rebuilds = 0
         last_snapshot: Mapping[str, Any] | None = None
         last_pool: Any = None
@@ -3877,13 +3907,13 @@ class AgentScanLoopV2:
                         notes=("completion_v2:COMPLETE",),
                     )
                     break
-                # M5: SATURATED is the gate's "stop, but never completion"
-                # verdict.  It must end the run from the *v2* path (the v1
-                # branch above never emits this status); the payload pins
-                # ``completed`` to False.
+                # M5: SATURATED / NO_PROGRESS are the gate's "stop, but never
+                # completion" verdicts.  They must end the run from the *v2* path
+                # (the v1 branch above never emits these statuses); the payload
+                # pins ``completed`` to False and keeps the verdict as the code.
                 if (
                     cfg.completion_v2_mode == "enforce"
-                    and v2_status == _GATE_SATURATED_STATUS
+                    and v2_status in _GATE_STOP_VERDICTS
                     and bool(getattr(v2_report, "allowed", False))
                 ):
                     saturation = _gate_saturation_termination(
@@ -3901,7 +3931,7 @@ class AgentScanLoopV2:
                             harness=harness,
                             map_version_after=map_before,
                             termination=termination,
-                            notes=("completion_v2:STOP_SATURATED",),
+                            notes=(f"completion_v2:{v2_status}",),
                         )
                         break
 
@@ -3980,6 +4010,15 @@ class AgentScanLoopV2:
                 codes = ",".join(issue.code for issue in result.issues)[:200]
                 rejection_codes.extend(issue.code for issue in result.issues)
                 validator_rejections += 1
+                # M5 decision hygiene: remember whether this rejection could
+                # possibly change on a retry.  A structural issue (no such target
+                # in the snapshot) cannot, so the second one in a row is enough
+                # to stop paying for another call.
+                structural_rejections = (
+                    structural_rejections + 1
+                    if any(issue.structural for issue in result.errors)
+                    else 0
+                )
                 self._log(f"[m4-3.1] step {step} attempt {attempt} rejected: {codes}")
                 if attempt == 0:
                     primary_rejections.append(codes)
@@ -4070,7 +4109,13 @@ class AgentScanLoopV2:
                 # the best feasible candidate from the pool directly.  With no
                 # feasible candidate this stays today's behaviour: that is a real
                 # dead end (STOP_BLOCKED below), not a contract issue.
-                if fallback_after > 0 and validator_rejections >= fallback_after:
+                # A structural rejection streak short-circuits here earlier: the
+                # snapshot cannot satisfy the named target, so a third call would
+                # fail identically.
+                if fallback_after > 0 and (
+                    validator_rejections >= fallback_after
+                    or structural_rejections >= _STRUCTURAL_REJECTION_LIMIT
+                ):
                     recovered = self._calibrated_fallback_decision(
                         snapshot_dict,
                         pool,
@@ -4107,6 +4152,7 @@ class AgentScanLoopV2:
                 # A recovered decision ends the policy-error streak.
                 policy_errors = 0
                 validator_rejections = 0
+                structural_rejections = 0
 
             if decision is None or validation is None:
                 # A policy that *raises* (contract violation, HTTP failure) is the
@@ -4142,6 +4188,7 @@ class AgentScanLoopV2:
                             }
                             policy_errors = 0
                             validator_rejections = 0
+                            structural_rejections = 0
                             errors.append(
                                 f"step {step}: {validator_fallback['reason']}; "
                                 "local fallback executed"
@@ -4475,6 +4522,7 @@ class AgentScanLoopV2:
                         validation = recovered_validation
                         policy_errors = 0
                         validator_rejections = 0
+                        structural_rejections = 0
                         record.fallback_used = True
                         record.fallback_reason = "expand_policy_error"
                         record.notes = tuple(record.notes) + (

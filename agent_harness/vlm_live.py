@@ -64,6 +64,19 @@ IMAGE_KINDS: tuple[str, ...] = (
     "frontier_distribution",
 )
 
+#: Images that actually travel with a prompt (M5 prompt slimming, 2026-11-30).
+#: Two, not five: the aircraft_full GPT-6.1-sol run measured ~30k prompt tokens
+#: per decision, and the completeness/reliability/frontier renders only restated
+#: numbers the text summary already carries.  The RGB frame shows what the wrist
+#: camera sees now; the candidate distribution shows where the next view could
+#: go.  ``IMAGE_KINDS`` stays the renderer's full vocabulary.
+PROMPT_IMAGE_KINDS: tuple[str, ...] = ("rgb", "candidate_distribution")
+
+#: Hard cap on the user-message text (~15k token at the chars/4 estimate).
+#: Above it ``_trim_prompt_body`` trims in a fixed order: history, then region
+#: rows, then candidate rows.  Candidate id/feasibility/gain are never clipped.
+MAX_PROMPT_CHARS = 60_000
+
 SYSTEM_PROMPT = """You are the high-level policy of a 3D scanning robot.
 
 You receive one snapshot of the robot's live spatial memory: a target
@@ -97,6 +110,10 @@ Rules:
    or recovery_conditions, and keep stop_recommendation=false.
 9. `evidence_refs` may only contain ids listed in `evidence_refs_available`.
 10. `reason` must cite concrete numbers from the snapshot, not vague claims.
+11. `action_menu.available` is the authoritative set of action types this
+    snapshot can execute; choose a type from it only. A type under
+    `unavailable` has no target in this snapshot and will be rejected. Copy
+    target ids only from candidate rows, `region_index` and `target_map`.
 
 Progress is measured by predicted *surface* gain (new target surface voxels).
 `predicted_free_unknown_gain` counts unknown free space, which is exploration
@@ -801,6 +818,165 @@ def _dedupe_history_reasons(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
+#: Action vocabulary exposed in ``action_menu`` (M5 decision hygiene), in the
+#: order the prompt rules introduce it.  Wording and field names live in
+#: ``SYSTEM_PROMPT`` rules 3-8; the menu itself only filters availability.
+_ACTION_MENU_ORDER: tuple[str, ...] = (
+    "SELECT_VIEW",
+    "REVISIT_REGION",
+    "EXPAND_CANDIDATES",
+    "STOP_COMPLETE",
+    "STOP_BLOCKED",
+)
+
+
+def _action_menu(
+    *,
+    candidates: Sequence[Mapping[str, Any]],
+    region_rows: Sequence[Mapping[str, Any]],
+    target: Mapping[str, Any],
+) -> dict[str, Any]:
+    """List only the action types whose targets exist in this snapshot (M5).
+
+    The 2026-11-30 aircraft episode spent 21 of 125 decision calls on
+    ``expand_targets_missing`` / ``no_candidate_for_revisit``: the fixed menu
+    invited actions the snapshot could not support.  Availability is derived
+    from the same rows the prompt shows; an action without a target moves to
+    ``unavailable`` with its reason, so the model may still emit it but is no
+    longer told it is an option.  Only type names are listed: target ids already
+    appear in ``candidates`` / ``region_index`` / ``target_map``, and repeating
+    them would spend the prompt budget the model needs for decisions.
+    """
+
+    feasible = [row for row in candidates if row.get("feasible") is True]
+    revisit = any(
+        row.get("target_patch_ids") or row.get("target_region_ids") for row in feasible
+    )
+    expand = any(
+        row.get("target_region_ids") or row.get("target_frontier_ids") for row in feasible
+    )
+    if not expand:
+        expand = any(row.get("region_id") for row in region_rows) or any(
+            isinstance(bin_row, Mapping) and bin_row.get("frontier_id")
+            for bin_row in target.get("frontier_bins") or ()
+        )
+    availability = {
+        "SELECT_VIEW": (
+            bool(feasible),
+            "no candidate row has a verified feasible=true result in this snapshot",
+        ),
+        "REVISIT_REGION": (
+            revisit,
+            "no feasible candidate serves a patch or region in this snapshot",
+        ),
+        "EXPAND_CANDIDATES": (
+            bool(expand),
+            "no region or frontier target exists in this snapshot",
+        ),
+        "STOP_COMPLETE": (True, ""),
+        "STOP_BLOCKED": (True, ""),
+    }
+    available: list[str] = []
+    unavailable: list[dict[str, str]] = []
+    for name in _ACTION_MENU_ORDER:
+        ok, why = availability[name]
+        if ok:
+            available.append(name)
+        else:
+            unavailable.append({"type": name, "reason": why})
+    return {"available": available, "unavailable": unavailable}
+
+
+def _trim_prompt_body(
+    body: dict[str, Any], limit: int = MAX_PROMPT_CHARS
+) -> tuple[str, dict[str, Any]]:
+    """Serialize ``body`` under ``limit`` chars by trimming in a fixed order.
+
+    M5 prompt slimming: history first (``_HISTORY_DECISION_KEYS`` rows are the
+    least decision-critical), then the region table (``_MAX_REGION_ROWS_IN_PROMPT``
+    rows), then candidate rows.  Candidate rows are the decision signal: a kept
+    row always keeps its id/feasibility/gain fields, and the upstream top-ranked
+    row is never dropped.  Returns the text and the audit record that
+    ``request_log.json`` stores under ``trimmed``.
+    """
+
+    text = json.dumps(body, ensure_ascii=False, default=str)
+    before = len(text)
+    info: dict[str, Any] = {
+        "limit_chars": int(limit),
+        "before_chars": before,
+        "after_chars": before,
+        "segments": {},
+    }
+    if before <= limit:
+        return text, info
+
+    def recount() -> str:
+        return json.dumps(body, ensure_ascii=False, default=str)
+
+    history = body.get("history")
+    if len(text) > limit and isinstance(history, dict):
+        # Failed candidates go first, then the decision rows; the two newest
+        # decisions are a floor because the last action is direct feedback.
+        for key, caps in (
+            ("failed_candidates", (4, 2, 0)),
+            ("recent_decisions", (4, 3, 2)),
+        ):
+            rows = history.get(key)
+            if not isinstance(rows, list) or not rows:
+                continue
+            original = len(rows)
+            for cap in caps:
+                if cap >= len(rows):
+                    continue
+                history[key] = rows[-cap:] if cap else []
+                text = recount()
+                if len(text) <= limit:
+                    break
+            if len(history[key]) != original:
+                info["segments"].setdefault("history", {})[key] = {
+                    "before": original,
+                    "after": len(history[key]),
+                }
+            if len(text) <= limit:
+                break
+
+    if len(text) > limit:
+        regions = body.get("region_index")
+        if isinstance(regions, list) and regions:
+            original = len(regions)
+            for cap in (40, 32, 24, 16, 8, 0):
+                if cap >= len(regions):
+                    continue
+                body["region_index"] = regions[:cap]
+                text = recount()
+                if len(text) <= limit:
+                    break
+            info["segments"]["region_index"] = {
+                "before": original,
+                "after": len(body["region_index"]),
+            }
+
+    if len(text) > limit:
+        candidates = body.get("candidates")
+        if isinstance(candidates, list) and candidates:
+            original = len(candidates)
+            for cap in (12, 10, 8, 6, 4, 2, 1):
+                if cap >= len(candidates):
+                    continue
+                body["candidates"] = candidates[:cap]
+                text = recount()
+                if len(text) <= limit:
+                    break
+            info["segments"]["candidates"] = {
+                "before": original,
+                "after": len(body["candidates"]),
+            }
+
+    info["after_chars"] = len(text)
+    return text, info
+
+
 class LiveWorldToolRegistry:
     """Read-only tools over the *live* world model.
 
@@ -1363,7 +1539,9 @@ class RealVLMConfig:
     timeout_s: float = 300.0
     max_retries: int = 2
     max_tool_rounds: int = 3
-    max_images: int = 4
+    #: Upper bound on attached images.  The prompt only ever sends
+    #: ``PROMPT_IMAGE_KINDS`` (2), so call sites that still pass 5 get 2.
+    max_images: int = 2
     image_side_px: int = 768
     enable_tools: bool = True
     enable_multimodal: bool = True
@@ -1467,6 +1645,9 @@ class RealVLMPolicy:
         #: True when this turn asked for images and got none (render failure,
         #: missing renderer, or every render rejected by the version check).
         self._images_unavailable = False
+        #: What ``_trim_prompt_body`` cut for the current turn (M5); stored in
+        #: ``request_log.json`` so a prompt-size change is auditable.
+        self._last_prompt_trim: dict[str, Any] = {}
         self.call_count = 0
         self.audit_dir: pathlib.Path | None = None
         self.last_record: dict[str, Any] = {}
@@ -1645,7 +1826,9 @@ class RealVLMPolicy:
         meta = dict(snapshot.get("metadata") or {})
         snapshot_id = str(meta.get("snapshot_id", ""))
         map_version = int(meta.get("map_version", 0))
-        kinds = IMAGE_KINDS[: max(0, self.config.max_images)]
+        kinds = PROMPT_IMAGE_KINDS[
+            : max(0, min(int(self.config.max_images), len(PROMPT_IMAGE_KINDS)))
+        ]
         try:
             refs = renderer.render(
                 world=world,
@@ -1811,6 +1994,46 @@ class RealVLMPolicy:
                 )
         else:
             object_prompt = {"availability": "unavailable"}
+        candidates_prompt = [
+            {
+                # Upstream (calibrated) order; rank is display metadata only.
+                "rank": rank,
+                "candidate_id": c.get("candidate_id"),
+                "source": c.get("source"),
+                "predicted_surface_gain": c.get("predicted_surface_gain"),
+                "predicted_new_surface_voxels": _candidate_new_surface(c),
+                "predicted_free_unknown_gain": c.get("predicted_free_unknown_gain"),
+                "predicted_total_gain": c.get("predicted_total_gain"),
+                "expected_information_gain": {
+                    "surface_voxels": c.get("predicted_surface_gain"),
+                    "new_surface_voxels": _candidate_new_surface(c),
+                    "free_unknown_voxels": c.get("predicted_free_unknown_gain"),
+                    "total": c.get("predicted_total_gain"),
+                },
+                "motion_cost": c.get("motion_cost"),
+                "feasible": c.get("feasible"),
+                "feasibility_reason": c.get("feasibility_reason"),
+                "target_patch_ids": c.get("target_patch_ids") or [],
+                "target_frontier_ids": c.get("target_frontier_ids") or [],
+                "standoff_m": c.get("standoff_m"),
+                "camera_position_m": c.get("camera_position_m"),
+                "base_position_m": c.get("base_position_m"),
+                "target_point_world": c.get("target_point_world"),
+                "geometric_quality_prior": c.get("geometric_quality_prior"),
+                "quality_adjusted_gain": (
+                    None
+                    if c.get("predicted_total_gain") is None
+                    or c.get("geometric_quality_prior") is None
+                    else round(
+                        float(c["predicted_total_gain"]) * float(c["geometric_quality_prior"]), 3
+                    )
+                ),
+                "target_region_ids": c.get("target_region_ids") or [],
+            }
+            for rank, c in enumerate(
+                feasible[: self.config.max_candidates_in_prompt], start=1
+            )
+        ]
         body = {
             "snapshot": {
                 "snapshot_id": meta.get("snapshot_id"),
@@ -1850,45 +2073,12 @@ class RealVLMPolicy:
             "coarse_readiness": meta.get("coarse_readiness") or {},
             "environment": _environment_prompt_block(env),
             "robot": _robot_prompt_block(robot, meta),
-            "candidates": [
-                {
-                    # Upstream (calibrated) order; rank is display metadata only.
-                    "rank": rank,
-                    "candidate_id": c.get("candidate_id"),
-                    "source": c.get("source"),
-                    "predicted_surface_gain": c.get("predicted_surface_gain"),
-                    "predicted_new_surface_voxels": _candidate_new_surface(c),
-                    "predicted_free_unknown_gain": c.get("predicted_free_unknown_gain"),
-                    "predicted_total_gain": c.get("predicted_total_gain"),
-                    "expected_information_gain": {
-                        "surface_voxels": c.get("predicted_surface_gain"),
-                        "new_surface_voxels": _candidate_new_surface(c),
-                        "free_unknown_voxels": c.get("predicted_free_unknown_gain"),
-                        "total": c.get("predicted_total_gain"),
-                    },
-                    "motion_cost": c.get("motion_cost"),
-                    "feasible": c.get("feasible"),
-                    "feasibility_reason": c.get("feasibility_reason"),
-                    "target_patch_ids": c.get("target_patch_ids") or [],
-                    "target_frontier_ids": c.get("target_frontier_ids") or [],
-                    "standoff_m": c.get("standoff_m"),
-                    "camera_position_m": c.get("camera_position_m"),
-                    "base_position_m": c.get("base_position_m"),
-                    "target_point_world": c.get("target_point_world"),
-                    "geometric_quality_prior": c.get("geometric_quality_prior"),
-                    "quality_adjusted_gain": (
-                        None
-                        if c.get("predicted_total_gain") is None or c.get("geometric_quality_prior") is None
-                        else round(
-                            float(c["predicted_total_gain"]) * float(c["geometric_quality_prior"]), 3
-                        )
-                    ),
-                    "target_region_ids": c.get("target_region_ids") or [],
-                }
-                for rank, c in enumerate(
-                    feasible[: self.config.max_candidates_in_prompt], start=1
-                )
-            ],
+            # M5 decision hygiene: only action types whose targets exist in this
+            # snapshot; computed from the same candidate/region rows below.
+            "action_menu": _action_menu(
+                candidates=candidates_prompt, region_rows=region_rows, target=target
+            ),
+            "candidates": candidates_prompt,
             "candidate_counts": {
                 "visible": len(candidates),
                 "feasible": len(feasible),
@@ -1929,7 +2119,45 @@ class RealVLMPolicy:
         # One-line JSON: indentation is pure formatting, not information, and it
         # was ~29% of the pre-change user message.  Default separators keep
         # ``"key": value`` spacing that operators and older tests grep for.
-        return json.dumps(body, ensure_ascii=False, default=str)
+        # M5 hard cap: trim the least decision-critical segments first and keep
+        # the record for ``request_log.json``.
+        text, trimmed = _trim_prompt_body(body, MAX_PROMPT_CHARS)
+        self._last_prompt_trim = trimmed
+        return text
+
+    def _apply_prompt_cap(self, messages: list[dict[str, Any]]) -> None:
+        """Enforce ``MAX_PROMPT_CHARS`` on the final user text (M5).
+
+        ``_context_text`` already caps its own body, but subclasses (the M5
+        global planner) append their own blocks *after* the parent text; this
+        second pass caps whatever they produced, with the same fixed order.
+        """
+
+        for message in messages:
+            content = message.get("content")
+            if message.get("role") != "user" or not isinstance(content, list):
+                continue
+            for part in content:
+                if not isinstance(part, dict) or part.get("type") != "text":
+                    continue
+                text = str(part.get("text") or "")
+                if len(text) <= MAX_PROMPT_CHARS:
+                    continue
+                try:
+                    body = json.loads(text)
+                except (TypeError, ValueError):
+                    continue
+                if not isinstance(body, dict):
+                    continue
+                text, trimmed = _trim_prompt_body(body, MAX_PROMPT_CHARS)
+                part["text"] = text
+                self._last_prompt_trim = trimmed
+                self._log(
+                    f"[m5] prompt cap applied: {trimmed['before_chars']} -> "
+                    f"{trimmed['after_chars']} chars "
+                    f"({','.join(trimmed['segments']) or 'no trimmable segment'})"
+                )
+                return
 
     # -- API -------------------------------------------------------------
     def _chat(
@@ -1939,6 +2167,7 @@ class RealVLMPolicy:
         ctx: Mapping[str, Any],
         step: int,
     ) -> tuple[Mapping[str, Any], dict[str, Any], pathlib.Path]:
+        self._apply_prompt_cap(messages)
         level = self.config.level()
         started = time.time()
         rounds = 0
@@ -2124,6 +2353,9 @@ class RealVLMPolicy:
             "tool_names": [t["function"]["name"] for t in (tools or [])],
             "message_roles": [m.get("role") for m in messages],
             "key_source": self.api_key_source,
+            # M5 prompt slimming: what the cap cut for this turn (empty segments
+            # mean the text was already under MAX_PROMPT_CHARS).
+            "trimmed": dict(getattr(self, "_last_prompt_trim", {}) or {}),
             "messages_digest": hashlib.sha256(
                 json.dumps(messages, ensure_ascii=False, default=str).encode()
             ).hexdigest()[:16],
@@ -2238,6 +2470,8 @@ class RealVLMPolicy:
 __all__ = [
     "IMAGE_KINDS",
     "LiveWorldToolRegistry",
+    "MAX_PROMPT_CHARS",
+    "PROMPT_IMAGE_KINDS",
     "RealVLMConfig",
     "RealVLMPolicy",
     "SYSTEM_PROMPT",

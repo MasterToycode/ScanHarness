@@ -71,10 +71,11 @@ DEFAULT_CONFIG = ROOT / "configs" / "m3_agent.yaml"
 #: Pre-registered completion-v2 config hash.  ``None`` means no protocol hash
 #: has been frozen on disk yet, so every run must call itself ``exploratory``.
 PREREGISTERED_COMPLETION_V2_CONFIG_SHA256: str | None = (
-    # 2026-11-29 停止门重建轮后的值（directional/band/region 降级为诊断 +
-    # failure_window_steps + STOP_SATURATED）；修订记录见
-    # configs/COMPLETION_GATE_V2_MAIN_NOTE.md 文末。旧 run 用旧 sha 复核。
-    "6aab3465f4eae43975aba1f1e7b1f18f84a6e8708e8c1c858490677779bc89e4"  # configs/completion_gate_v2_main.json
+    # 2026-11-30 停规则重标定轮后的值（相对残余收益 + 未解析前沿收缩 +
+    # 扫描器产出枯竭 STOP_NO_PROGRESS；绝对 best_gain/growth 退为 legacy）。
+    # 修订记录见 configs/COMPLETION_GATE_V2_MAIN_NOTE.md 文末；旧 run 用
+    # 旧 sha 复核（6aab3465… = 2026-11-29 轮，52b8828e… = 更早）。
+    "be795c1df081f1b10b612c3bb02d3d2143a9a76bf0af2885579f8130f76847b6"  # configs/completion_gate_v2_main.json
 )
 
 #: Modules whose exact bytes decide what an M5 run did (P0-3 code manifest).
