@@ -37,7 +37,7 @@ def _origins(*, shoulder_z: float = 2.0) -> np.ndarray:
     return origins
 
 
-def _base_matrix(xyz=(5.0, 5.0, 0.30)) -> np.ndarray:
+def _base_matrix(xyz=(0.0, 0.0, 0.0)) -> np.ndarray:
     matrix = np.eye(4, dtype=np.float64)
     matrix[:3, 3] = np.asarray(xyz, dtype=np.float64)
     return matrix
@@ -51,6 +51,54 @@ def _audit(surface, *, camera=(2.0, 2.0, 2.0), origins=None, base=None, step=0):
         joint_origins_base=_origins() if origins is None else origins,
         base_pose_matrix=_base_matrix() if base is None else base,
     )
+
+
+class TestBaseFrameTransform(unittest.TestCase):
+    """Arm inputs are base-frame; the surface is world-frame.
+
+    The first live run of the monitor (2026-11-30 15:07) compared them raw and
+    logged a -5.8 cm upper-arm hit at spawn with the aircraft 1.35 m away.
+    """
+
+    def test_translating_the_base_by_three_metres_adds_three_metres(self) -> None:
+        surface = _plane_points(z=0.0)
+        near = pa.audit_step(
+            step=0,
+            surface_points=surface,
+            camera_xyz=np.array([2.0, 2.0, 2.0]),
+            joint_origins_base=np.full((7, 3), 0.5),
+            base_pose_matrix=_base_matrix((0.0, 0.0, 0.0)),
+        )
+        far = pa.audit_step(
+            step=0,
+            surface_points=surface,
+            camera_xyz=np.array([2.0, 2.0, 2.0]),
+            joint_origins_base=np.full((7, 3), 0.5),
+            base_pose_matrix=_base_matrix((0.0, 0.0, 3.0)),
+        )
+        self.assertAlmostEqual(far["link_clear_m"] - near["link_clear_m"], 3.0, places=9)
+
+    def test_rotating_the_base_moves_the_arm_in_the_world(self) -> None:
+        surface = _plane_points(z=0.0)
+        upright = _base_matrix((0.0, 0.0, 0.0))
+        turned = upright.copy()
+        turned[:3, :3] = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
+        near = pa.audit_step(
+            step=0,
+            surface_points=surface,
+            camera_xyz=np.array([2.0, 2.0, 2.0]),
+            joint_origins_base=np.array([[0.4, 0.0, 1.0]] * 7),
+            base_pose_matrix=upright,
+        )
+        spin = pa.audit_step(
+            step=0,
+            surface_points=surface,
+            camera_xyz=np.array([2.0, 2.0, 2.0]),
+            joint_origins_base=np.array([[0.4, 0.0, 1.0]] * 7),
+            base_pose_matrix=turned,
+        )
+        # z is unchanged by a yaw, so the clearance must be unchanged too.
+        self.assertAlmostEqual(near["link_clear_m"], spin["link_clear_m"], places=9)
 
 
 class TestLinkCapsules(unittest.TestCase):

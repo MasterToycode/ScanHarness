@@ -175,6 +175,8 @@ def audit_step(
     joint_origins_base:
         ``(K, 3)`` arm audit-sphere centres in the mobile-base frame, ordered
         as :data:`PART_ORDER`; ``K == 0`` is allowed (link clearance unknown).
+        They are mapped to the world with ``base_pose_matrix`` before measuring,
+        as are the ``link_points`` below.
     base_pose_matrix:
         ``(4, 4)`` ``world_from_base`` transform.
     base_height_m:
@@ -234,6 +236,15 @@ def audit_step(
     if surface.shape[0] == 0:
         return result
 
+    # ``joint_origins_base`` / ``link_points`` are in the **mobile-base** frame
+    # (the URDF chain has no chassis pose in it) while ``surface_points`` are in
+    # the world frame.  Comparing them without this transform reports the arm as
+    # buried in the target whenever the base stands 1+ m away: on 2026-11-30 the
+    # first live run logged a bogus -5.8 cm upper-arm hit at spawn because of it.
+    rotation = base_matrix[:3, :3]
+    offset = base_matrix[:3, 3]
+    origins = origins @ rotation.T + offset
+
     measured: list[tuple[str, float]] = []
     camera_clear = _clearance(camera, CAMERA_RADIUS_M, surface)
     result["camera_clear_m"] = camera_clear
@@ -249,6 +260,7 @@ def audit_step(
             points = _as_points(samples, f"link_points[{part}]")
             if points.shape[0] == 0:
                 continue
+            points = points @ rotation.T + offset
             # 20 samples x a few thousand voxels: direct distances are cheaper
             # than a per-point loop and keep this module dependency-free.
             gaps = (

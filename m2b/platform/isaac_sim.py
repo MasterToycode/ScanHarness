@@ -237,7 +237,7 @@ def _physics_joint_origins_base(chain: Any, joint_positions_rad: Any) -> np.ndar
 
 
 def _physics_link_samples_base(
-    chain: Any, joint_positions_rad: Any, *, samples_per_link: int = 5
+    chain: Any, joint_positions_rad: Any, *, samples_per_link: int = 9
 ) -> dict[str, "np.ndarray"]:
     """Return interior sample points along the four long links, base frame.
 
@@ -2649,3 +2649,4 @@ class IsaacScanSimulator:
             if math.isfinite(worst):
                 motion["final_joint_error"] = worst
             motion["wall_time_s"] = float(time.perf_counter() - started)
+
