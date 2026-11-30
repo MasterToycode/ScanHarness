@@ -77,7 +77,13 @@
 | `--headless` 在本机取不到帧 | 只能 `--gui`；同一时刻只允许一个 Isaac 实例 |
 | 首次在某物体上跑可能场景加载失败 | 每个新物体先跑 3 步 smoke，通过才进主实验 |
 
-### 5.1 物体规模与闸门绝对阈值（2026-11-27 实测）
+### 5.1 物体规模与闸门绝对阈值（2026-11-27 历史口径，2026-11-30 已改）
+
+> **当前口径（2026-11-30 起）**：`min_surface_voxels` 已降到 **200**；绝对 `max_best_gain=40` / `max_recent_growth=40`
+> 只在快照缺 frontier 字段时作 legacy 回退，正常路径用**相对本跑首窗**的比例与**未解析前沿收缩**；
+> `min_region_coverage=0.85` 不再是硬判据（`strict_coverage_gate=false` 时是 `non_veto:*` 诊断），区域网格
+> 也已改为 `generic_spatial`，不再建立在 fuselage 形状上。因此下面这段「绝对阈值是为飞机标定的」只作为
+> **历史记录**保留，不能当作当前限制引用。
 
 用同一 GT 采样器把三个物体的表面按 2 cm 体素化（`sample_gt_surface` 200k 点）：
 
@@ -87,7 +93,7 @@
 | mug | 1,129 | 0.37 × 0.26 × 0.30 | 需发现 **71%** |
 | chair | 3,186 | 0.46 × 0.51 × 0.56 | 需发现 25% |
 
-结论（写进论文的限制，不是 bug）：`CompletionGateV2` 的绝对阈值是为飞机标定的；mug 的"门槛"相当于要求几乎扫完整只杯子，而 `min_region_coverage=0.85` 又建立在 fuselage 形状的区域网格上。**跨物体单元只报"匹配成本下的 recall@2 cm"，不报"是否宣告完成"**；闸门在 mug/chair 上的拒绝是预期行为，不能读成失败。
+结论（**2026-11-27 的历史限制**，2026-11-30 起已不成立，见本节开头注）：当时 `CompletionGateV2` 的绝对阈值是为飞机标定的；mug 的"门槛"相当于要求几乎扫完整只杯子，而 `min_region_coverage=0.85` 又建立在 fuselage 形状的区域网格上。当时因此规定：跨物体单元只报"匹配成本下的 recall@2 cm"，不报"是否宣告完成"；闸门在 mug/chair 上的拒绝是预期行为，不能读成失败。现在绝对阈值已退出正常路径、区域网格已通用化，该限制作废。
 
 mug 场景 smoke 实测（`runs/m4_2/m5_H_gpt6_mug_smoke_20261127_230410`，3 决策 / **0 次 API 调用**）：`recall@2 cm = 0.754`、`precision@2 cm = 1.000`、Chamfer 14.69 mm —— 小物体在近距离几步就能拿到高覆盖，跨物体主实验是可行的。
 
@@ -119,7 +125,7 @@ $py = "D:\isaac\sim62\Scripts\python.exe"
 
 - 每 episode：`m4_2_loop.json` / `direct_loop.json`、`step_log`、`clouds/step_NNN.npz`、`vlm/step_NNN/attempt_MM/{request_log,response_raw,decision,global_intent}.json`、`session/scan_session/...`（H 臂）。
 - 全局台账：`runs/registry.jsonl`（`object_id / init_pose_id / condition / pair_id / code_manifest_hash / protocol_status / artifacts`），任何一条都能从台账定位到文件。
-- `protocol_status`：只有预注册配置 sha256 命中时才可能非 `exploratory`。H 臂看 `completion_v2_config_sha256`（`configs/completion_gate_v2_main.json` = 代码默认值，sha `0c8d54c6…a7e9`）；D 臂看 `direct_vlm_config_sha256`（`agent_harness/direct_vlm.py::config_sha256`，登记表 `PREREGISTERED_DIRECT_CONFIG_SHA256`：`D_gpt6` = `8f02b212…9749`，`D_deepseek` = `54f7ceb8…b525`）。改动提示词、图像策略、standoff 窗口或预算都会改变指纹，从而把该 run 降回 `exploratory` —— 这是设计意图。
+- `protocol_status`：只有预注册配置 sha256 命中时才可能非 `exploratory`。H 臂看 `completion_v2_config_sha256`（`configs/completion_gate_v2_main.json`，**已不等于代码默认值**，sha `64d3c2ab…68a10`；历史 `6aab3465…`/`be795c1d…`/`0c8d54c6…`）；D 臂看 `direct_vlm_config_sha256`（`agent_harness/direct_vlm.py::config_sha256`，登记表 `PREREGISTERED_DIRECT_CONFIG_SHA256`：`D_gpt6` = `8f02b212…9749`，`D_deepseek` = `54f7ceb8…b525`）。改动提示词、图像策略、standoff 窗口或预算都会改变指纹，从而把该 run 降回 `exploratory` —— 这是设计意图。
 - 台账回填：`scripts/backfill_registry_pair_ids.py` 只补空字段（值取自 episode 自己的 loop JSON），冲突不覆盖，写 `runs/registry_backfill_log.jsonl`。台账追加后不重写其它行。
 
 ## 8. 当前进度（2026-11-27 第二轮）

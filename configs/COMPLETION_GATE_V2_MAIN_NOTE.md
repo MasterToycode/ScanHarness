@@ -1,13 +1,13 @@
 # configs/completion_gate_v2_main.json —— 预注册主协议
 
-当前冻结时间：2026-11-29（停止门重建轮之后，见文末「2026-11-29 修订：停止门语义重建」）
-当前 sha256：`6aab3465f4eae43975aba1f1e7b1f18f84a6e8708e8c1c858490677779bc89e4`
+当前冻结时间：2026-11-30（停规则重标定轮，见文末「2026-11-30 修订：停规则重标定」）
+当前 sha256：`64d3c2abbe6ffdbe1e3e4083872e6a5d8451317216a83a5e57396c2ae1868a10`
 注册位置：`scripts/run_m4_2_live_scan.py` 的 `PREREGISTERED_COMPLETION_V2_CONFIG_SHA256`
-历史 sha：2026-11-27 `0c8d54c6…` → 2026-11-29（min_surface_voxels 800→200）`52b8828e…` → 当前 `6aab3465…`。每次修订都在文末留一节，历史 run 用当时的 sha 复核，不改写。
+历史 sha：2026-11-27 `0c8d54c6…` → 2026-11-29（min_surface_voxels 800→200）`52b8828e…` → 2026-11-29（停止门语义重建）`6aab3465…` → 2026-11-30（首版重标定）`be795c1d…` → 当前 `64d3c2ab…`。每次修订都在文末留一节，历史 run 用当时的 sha 复核，不改写。
 
 ## 这份配置是什么
 
-与 `CompletionGateV2Config` 的**代码默认值逐字段相同**（已用 `load_completion_gate_v2(...).as_dict()` 对比，差异集为空）。它不是被某个 run 调出来的，是判据写进代码时的那组 a-priori 阈值。因此任何用它的 run 记录 `protocol_status = main`。
+2026-11-29 之前它与 `CompletionGateV2Config` 的代码默认值逐字段相同；**2026-11-30 重标定后不再相同**：config 用的是标定值（如 `max_frontier_shrink_fraction=0.115`、`best_gain_relative_fraction=0.0765`、`no_progress_window=4`），而 dataclass 默认值仍是代码里那组 a-priori 阈值（`frontier=0.05` 等）。**权威值是这份 config**，运行时以 `--completion-v2-config` 传入的为准；比较二者差异用 `load_completion_gate_v2(...).as_dict()`。
 
 ## 为什么现在才注册
 
