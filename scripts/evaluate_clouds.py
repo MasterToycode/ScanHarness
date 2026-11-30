@@ -27,6 +27,20 @@ What it reports, and against what:
   GT samples and the cloud use the same ``origin`` and ``res``; a run that
   changed either is a different ruler, which is why both are written into every
   row.
+* ``physics_violation_steps`` / ``physics_max_penetration_m`` /
+  ``physics_available`` come from the passive per-step monitor's
+  ``physics.jsonl`` at the episode root
+  (``m2b/platform/physics_audit.py::audit_step``). This script only aggregates
+  that log over the actions a cloud owns -- it never re-measures a distance, so
+  both arms are judged by one detector. An episode without the log reports
+  ``null`` and ``physics_available = False``, never ``0``;
+  ``--require-physics`` turns a missing log into a hard error for the main
+  tables. The log's ``step`` is an ``executed_action_ordinal`` (0-based count of
+  dispatched actions, as the monitor writes it), which is *not* the cloud's
+  ``step_K`` label; the bridge is the same actions axis
+  ``scripts/evaluate_budget_curve.py`` uses (``K`` pre-action for D, the ``K``-th
+  saved cloud post-action for H), resolved by
+  :func:`physics_cloud_convention`.
 
 Reproducibility: the GT samples come from
 :func:`offline_eval.metrics.sample_gt_surface`, which pins seed ``0`` (the seed
@@ -37,6 +51,10 @@ produces byte-identical files.
 ``git_commit`` is a metadata probe only (``git rev-parse HEAD`` in a subprocess
 with a timeout); a missing ``.git`` -- this checkout has none -- is recorded as
 ``"unavailable"``, never invented.
+
+The ``ruler`` also records the physics detector's parameters (``physics_detector``:
+wall thickness, penetration tolerance, radius source), so a change of detector
+is visible in every row instead of silently changing the meaning of a column.
 """
 
 from __future__ import annotations
@@ -55,7 +73,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 #: GT paths and lifts live in one place; the budget-curve script owns the table.
-from scripts.evaluate_budget_curve import GT_REGISTRY  # noqa: E402
+from scripts.evaluate_budget_curve import GT_REGISTRY, cloud_convention  # noqa: E402
 
 SCHEMA_VERSION = "m5.eval.clouds.1"
 DEFAULT_VOXEL_SIZE_M = 0.005
@@ -66,6 +84,26 @@ DEFAULT_MAX_POINTS = 0
 RECALL_TOLERANCE_M = 0.02
 #: R@1%L: the scale-free tolerance, as a fraction of the GT diagonal.
 SCALE_FRACTION = 0.01
+
+#: Passive per-step physics log at the episode root, one JSON object per line,
+#: written by the online monitor (``m2b/platform/physics_audit.py::audit_step``).
+PHYSICS_FILENAME = "physics.jsonl"
+#: Wall thickness the detector assumes for the target, in metres. The GT mesh is a
+#: single-sided shell (not watertight), so "inside" is undefined and the audit
+#: judges contact by the distance to the surface collapsing; there is no wall term.
+PHYSICS_WALL_M = 0.0
+#: Numerical tolerance the detector applies to a computed penetration, in metres.
+PHYSICS_EPS_M = 0.005
+#: Where the nominal UR10e link radii come from (shoulder 0.11 / elbow 0.08 /
+#: forearm 0.055 / wrist 0.045-0.05 m, as recorded in
+#: ``docs/M5_PHYSICAL_AUDIT_20261130.md``). The offline ruler does not re-derive
+#: them: it reads the numbers the monitor already wrote.
+PHYSICS_RADII_SOURCE = "m2b/platform/physics_audit.py"
+#: What the monitor's ``step`` field counts: the 0-based ordinal of the actions
+#: the simulator actually dispatched (``step_source`` in every log line). It is
+#: not the cloud's ``step_K`` label, so a cloud is mapped through the actions
+#: axis, never by comparing the two labels directly.
+PHYSICS_STEP_AXIS = "executed_action_ordinal"
 
 CSV_NAME_SUFFIX = ".csv"
 
@@ -256,6 +294,116 @@ def _load_points(path: pathlib.Path) -> Any:
 
 
 # --------------------------------------------------------------------------- #
+# physics audit (passive, per step)
+# --------------------------------------------------------------------------- #
+def load_physics_records(episode: pathlib.Path) -> list[dict[str, Any]] | None:
+    """Per-step records from ``<episode>/physics.jsonl``; ``None`` if there is none.
+
+    One JSON object per line, written by the online passive monitor
+    (``m2b/platform/physics_audit.py::audit_step``): ``step``,
+    ``camera_clear_m``, ``link_clear_m``, ``min_clear_m``, ``penetration_m``,
+    ``violations`` (``part`` / ``clear_m`` / ``depth_m``) and
+    ``n_surface_points``.  The offline ruler aggregates these numbers; it does
+    not query the GT mesh for them, so both arms are judged by one detector.
+    """
+
+    path = episode / PHYSICS_FILENAME
+    if not path.is_file():
+        return None
+    records: list[dict[str, Any]] = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        text = line.strip()
+        if not text:
+            continue
+        try:
+            record = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise SystemExit(f"{path}:{number}: not JSON ({exc})")
+        if not isinstance(record, dict) or "step" not in record:
+            raise SystemExit(f"{path}:{number}: no 'step' field")
+        if isinstance(record["step"], bool) or not isinstance(record["step"], int):
+            raise SystemExit(f"{path}:{number}: 'step' must be an integer, got {record['step']!r}")
+        records.append(record)
+    return records
+
+
+def physics_cloud_convention(episode: pathlib.Path) -> tuple[str, str]:
+    """``(convention, source)`` for this episode's ``clouds/step_*.npz`` labels.
+
+    Reuses ``scripts/evaluate_budget_curve.py::cloud_convention`` -- the one place
+    that knows the H arm writes post-action clouds (``clouds/initial.npz``) and
+    the D arm pre-action ones (``direct_loop.json``). Hand-built episodes
+    (diagnostics, tests) carry neither marker and would make that function refuse
+    to guess; those fall back to ``pre_action`` -- where the label ``step_K`` is
+    already the action count -- and the ruler records the fallback through
+    ``physics_detector.cloud_convention_source``, so the guess stays visible.
+    """
+
+    try:
+        return cloud_convention(episode), "auto"
+    except SystemExit:
+        return "pre_action", "fallback"
+
+
+def physics_window(
+    records: Sequence[dict[str, Any]], *, after_actions: int, actions: int
+) -> list[dict[str, Any]]:
+    """Records for executed-action ordinals in ``[after_actions, actions - 1]``.
+
+    ``physics.jsonl`` labels each line with the ordinal of the action the
+    simulator dispatched (``step_source = "executed_action_ordinal"``), which is
+    one less than the number of actions the cloud then holds. The bridge is the
+    actions axis ``scripts/evaluate_budget_curve.py`` already owns: a cloud with
+    ``K`` actions (``K`` pre-action for D, the ``K``-th saved cloud post-action
+    for H) was produced by ordinals ``0..K-1``. A cloud therefore owns the
+    ordinals since the previous saved cloud, so an executed action that wrote no
+    cloud is attributed to the next cloud instead of being dropped.
+    """
+
+    first = int(after_actions)
+    last = int(actions) - 1
+    return [record for record in records if first <= int(record["step"]) <= last]
+
+
+def physics_columns(
+    *, window: Sequence[dict[str, Any]] | None, available: bool
+) -> dict[str, Any]:
+    """The three physics columns of one row: null, never ``0``, when unmeasured.
+
+    ``available=False`` means the episode has no usable ``physics.jsonl``;
+    ``available=True`` with ``window=None`` means the log exists but this cloud's
+    step could not be mapped (an unparsable ``step_*.npz`` name), so the values
+    stay null while the column still says the audit is present.  A window with no
+    records reports ``0`` violation steps and a ``null`` maximum penetration, so
+    "nothing was recorded for these steps" stays visible in the max column.
+    """
+
+    if not available:
+        return {
+            "physics_violation_steps": None,
+            "physics_max_penetration_m": None,
+            "physics_available": False,
+        }
+    if window is None:
+        return {
+            "physics_violation_steps": None,
+            "physics_max_penetration_m": None,
+            "physics_available": True,
+        }
+    violation_steps = sum(1 for record in window if record.get("violations"))
+    penetrations = [
+        float(record["penetration_m"])
+        for record in window
+        if record.get("penetration_m") is not None
+    ]
+    return {
+        "physics_violation_steps": int(violation_steps),
+        "physics_max_penetration_m": max(penetrations) if penetrations else None,
+        "physics_available": True,
+    }
+
+
+# --------------------------------------------------------------------------- #
 # one cloud -> one row
 # --------------------------------------------------------------------------- #
 def snap_to_voxel_centres(points: Any, *, origin: Any, voxel_size: float) -> Any:
@@ -287,6 +435,7 @@ def score_cloud(
     mesh: Any,
     samples: Any,
     ruler: dict[str, Any],
+    physics: dict[str, Any],
 ) -> dict[str, Any]:
     """Score one cloud and return a flat, self-describing row."""
 
@@ -329,6 +478,7 @@ def score_cloud(
         "source": "unavailable" if path is None else str(path),
         "points": point_count,
         "availability": "ok" if scored_ok else "empty_cloud",
+        **physics,
         "recall_2cm": recall_2cm,
         "precision_2cm": precision_2cm,
         "f1_2cm": f1_2cm,
@@ -403,6 +553,14 @@ def _parser() -> argparse.ArgumentParser:
             "sensitivity: H stores fused centres, D stores raw points)"
         ),
     )
+    parser.add_argument(
+        "--require-physics",
+        action="store_true",
+        help=(
+            "fail instead of writing null physics columns when the episode has no "
+            "usable physics.jsonl (use for the main comparison tables)"
+        ),
+    )
     parser.add_argument("--out", required=True, help="JSON path; the CSV is written beside it")
     return parser
 
@@ -467,8 +625,16 @@ def main() -> int:
         ),
         "metric_schema": "offline_eval.metrics.evaluate_cloud",
         "cloud_preprocessing": "voxel_centre" if args.snap_clouds else "raw",
+        "physics_detector": {
+            "wall_m": PHYSICS_WALL_M,
+            "eps_m": PHYSICS_EPS_M,
+            "radii_source": PHYSICS_RADII_SOURCE,
+            "step_axis": PHYSICS_STEP_AXIS,
+        },
     }
 
+    physics_records: list[dict[str, Any]] | None = None
+    physics_available = False
     if args.episode:
         episode = pathlib.Path(args.episode).expanduser().resolve()
         if not episode.is_dir():
@@ -476,6 +642,9 @@ def main() -> int:
         inputs = episode_clouds(episode)
         if not inputs:
             raise SystemExit(f"no clouds/step_*.npz under {episode}")
+        # an empty file is "unmeasured", not a clean run: the columns stay null
+        physics_records = load_physics_records(episode)
+        physics_available = bool(physics_records)
     else:
         inputs = []
         for raw in args.cloud:
@@ -483,19 +652,52 @@ def main() -> int:
             if not path.is_file():
                 raise SystemExit(f"--cloud is not a file: {path}")
             inputs.append((path.stem, None, path))
-
-    rows = [
-        score_cloud(
-            label=label,
-            path=path,
-            points=_load_points(path),
-            step=step,
-            mesh=mesh,
-            samples=samples,
-            ruler=ruler,
+    if args.require_physics and not physics_available:
+        if args.episode:
+            raise SystemExit(
+                f"--require-physics: {args.episode} has no usable {PHYSICS_FILENAME} "
+                "(missing or empty); refusing to report physics columns as null"
+            )
+        raise SystemExit(
+            f"--require-physics needs --episode: standalone --cloud files carry no "
+            f"{PHYSICS_FILENAME}"
         )
-        for label, step, path in inputs
-    ]
+
+    rows: list[dict[str, Any]] = []
+    convention: str | None = None
+    if physics_available:
+        convention, convention_source = physics_cloud_convention(episode)
+        ruler["physics_detector"]["cloud_convention"] = convention
+        ruler["physics_detector"]["cloud_convention_source"] = convention_source
+    previous_actions = 0
+    for index, (label, step, path) in enumerate(inputs):
+        if not physics_available:
+            physics = physics_columns(window=None, available=False)
+        elif step is None:
+            physics = physics_columns(window=None, available=True)
+        else:
+            # the actions axis: pre-action D labels carry their own count, the H
+            # arm's Nth saved cloud is N actions (``evaluate_budget_curve`` rule)
+            actions = step if convention == "pre_action" else index + 1
+            physics = physics_columns(
+                window=physics_window(
+                    physics_records, after_actions=previous_actions, actions=actions
+                ),
+                available=True,
+            )
+            previous_actions = max(previous_actions, actions)
+        rows.append(
+            score_cloud(
+                label=label,
+                path=path,
+                points=_load_points(path),
+                step=step,
+                mesh=mesh,
+                samples=samples,
+                ruler=ruler,
+                physics=physics,
+            )
+        )
 
     out = pathlib.Path(args.out).expanduser().resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -512,6 +714,7 @@ def main() -> int:
     print(
         f"{'label':<46}{'points':>8}{'R@2cm':>8}{'P@2cm':>8}{'F1':>8}"
         f"{'R@1%L':>8}{'chamfer_mm':>12}{'vox_R':>8}{'vox_P':>8}"
+        f"{'phys_steps':>12}{'phys_max_mm':>13}"
     )
     for row in rows:
         print(
@@ -520,8 +723,14 @@ def main() -> int:
             f"{_fmt(row['f1_2cm']):>8}{_fmt(row['recall_1pctL']):>8}"
             f"{_fmt(row['chamfer_l1_m'], 1000.0):>12}"
             f"{_fmt(row['voxel_recall']):>8}{_fmt(row['voxel_precision']):>8}"
+            f"{_int(row['physics_violation_steps']):>12}"
+            f"{_fmt(row['physics_max_penetration_m'], 1000.0):>13}"
         )
     return 0
+
+
+def _int(value: Any) -> str:
+    return "n/a" if value is None else str(int(value))
 
 
 def _fmt(value: Any, scale: float = 1.0) -> str:

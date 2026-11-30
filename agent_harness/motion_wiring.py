@@ -35,7 +35,20 @@ from m2b.motion.astar import BaseGrid
 from m2b.nbv.candidates import ViewCandidate
 from m2b.nbv.feasibility import FeasibilityConfig, check_candidate
 from m2b.platform.isaac_sim import base_pose_from_camera_pose
+# The physical audit's measured link shells: one table, imported rather than
+# copied.  ``docs/M5_PHYSICAL_AUDIT_20261130.md`` records the measurement
+# (shoulder 0.11, upper arm 0.065, elbow 0.08, forearm 0.055, wrists
+# 0.05/0.05/0.045), and the 2026-11-30 incident is why planning now needs them:
+# the D-arm drove its shoulder 9 cm into a wing at 1.91 cm of shoulder-centre
+# clearance, because nothing in the safety stack looks at the arm body (the
+# filter checks the camera only, and ``feasibility._coarse_arm_points`` silently
+# degrades to the wrist point alone).
+from m2b.platform.physics_audit import LINK_RADII_M
 from m2b.platform.safety import camera_inside_base
+# The link origins come from the *same* URDF walk ``fk_matrix`` uses; going
+# through the public ``fk_matrix`` alone cannot expose intermediate frames, and
+# duplicating the joint-origin math here is how two FK truths start to drift.
+from rgbd_recon.robot.urdf_chain import _joint_origin as _urdf_joint_origin
 from rgbd_recon.transforms import Transform
 
 from .motion_backend import (
@@ -46,6 +59,135 @@ from .motion_backend import (
 )
 
 MOTION_WIRING_VERSION = "m3-2.batch2.motion-wiring.1"
+
+#: ``(parent link, child link, radius key into :data:`LINK_RADII_M`)`` capsules in
+#: URDF chain order.
+#:
+#: Segment radii are *link* shells; the two wrist entries and the extra
+#: zero-length elbow entry are the joint shells from the same table, so every
+#: part the audit measures is covered by a body of at least that radius.  The
+#: first two share the shoulder radius: the riser column and the (zero-length)
+#: shoulder->upper-arm segment are one shell around the shoulder pan/lift axes.
+LINK_CAPSULES: tuple[tuple[str, str, str], ...] = (
+    ("base_link", "shoulder_link", "shoulder"),
+    ("shoulder_link", "upper_arm_link", "shoulder"),
+    ("upper_arm_link", "forearm_link", "upper_arm"),
+    ("forearm_link", "wrist_1_link", "forearm"),
+    ("wrist_1_link", "wrist_2_link", "wrist1"),
+    ("wrist_2_link", "wrist_3_link", "wrist2"),
+    ("forearm_link", "forearm_link", "elbow"),
+)
+
+
+def _link_frame_positions(chain: Any, q: Any) -> dict[str, np.ndarray]:
+    """Arm-base-frame origin of every link along ``chain`` at joint values ``q``.
+
+    Replays ``UrdfChain.fk_matrix`` but records each child link origin instead of
+    accumulating all the way to the tool, so the capsule endpoints are exactly
+    the frames the executor's FK passes through.
+    """
+
+    values = np.asarray(tuple(q), dtype=np.float64)
+    transform = np.eye(4, dtype=np.float64)
+    positions: dict[str, np.ndarray] = {str(chain.base_frame): transform[:3, 3].copy()}
+    index = 0
+    for joint in chain.chain:
+        transform = transform @ _urdf_joint_origin(joint)
+        positions[str(joint.child)] = transform[:3, 3].copy()
+        if joint.type == "revolute":
+            transform = transform @ chain._revolute_matrix(joint, float(values[index]))
+            index += 1
+    return positions
+
+
+def _point_segment_distance(
+    points: np.ndarray, start: np.ndarray, end: np.ndarray
+) -> np.ndarray:
+    """Distance from each point to the 3D segment ``start``-``end``."""
+
+    along = end - start
+    length_sq = float(along @ along)
+    if length_sq <= 1e-12:
+        return np.linalg.norm(points - start[None, :], axis=1)
+    t = np.clip((points - start[None, :]) @ along / length_sq, 0.0, 1.0)
+    closest = start[None, :] + t[:, None] * along[None, :]
+    return np.linalg.norm(points - closest, axis=1)
+
+
+def arm_link_collision(
+    chain: Any,
+    q_goal: Any,
+    world_from_arm: Any,
+    occupied_points: np.ndarray | None,
+    skip_reason: str | None = None,
+) -> tuple[bool, dict[str, Any]]:
+    """Do the arm's link capsules intersect already-observed occupied voxels?
+
+    Each capsule is a ``LINK_CAPSULES`` axis thickened by its ``LINK_RADII_M``
+    radius.  ``occupied_points`` are the world centres of the observed occupied
+    voxels (target **and** environment); anything not yet observed is unknown,
+    not free, and therefore not a hit.
+
+    A skipped check returns ``(False, {"arm_check": "skipped:<reason>"})`` -- the
+    check may never turn a plan feasible or infeasible by failing itself.
+    """
+
+    if skip_reason is not None:
+        return False, {"arm_check": f"skipped:{skip_reason}"}
+    if q_goal is None:
+        return False, {"arm_check": "skipped:no_q_goal"}
+    if occupied_points is None or len(occupied_points) == 0:
+        return False, {"arm_check": "skipped:no_occupied_voxels"}
+    try:
+        frames = _link_frame_positions(chain, q_goal)
+        matrix = np.asarray(world_from_arm.matrix(), dtype=np.float64)
+    except Exception as exc:  # pragma: no cover - malformed chain/handle
+        return False, {"arm_check": f"skipped:fk_failed:{type(exc).__name__}"}
+
+    points = np.asarray(occupied_points, dtype=np.float64)
+    if points.ndim != 2 or points.shape[0] == 0 or points.shape[1] != 3:
+        return False, {"arm_check": "skipped:bad_occupied_points"}
+
+    rotation = matrix[:3, :3]
+    origin = matrix[:3, 3]
+    world_frames = {
+        name: rotation @ np.asarray(position, dtype=np.float64) + origin
+        for name, position in frames.items()
+    }
+    # Cheap exact prefilter: nothing farther than the arm's own reach plus the
+    # largest capsule radius can be touched, and both are read off the frames
+    # themselves (no new constant).
+    reach = max(
+        float(np.linalg.norm(world_frames[name] - origin))
+        for parent, child, _ in LINK_CAPSULES
+        for name in (parent, child)
+    )
+    reach += max(float(LINK_RADII_M[key]) for _, _, key in LINK_CAPSULES)
+    nearby = points[np.linalg.norm(points - origin[None, :], axis=1) <= reach]
+    if nearby.shape[0] == 0:
+        return False, {"arm_check": "checked", "arm_points_checked": 0}
+
+    blocked: list[str] = []
+    worst_name = ""
+    worst_gap = float("inf")
+    for parent, child, key in LINK_CAPSULES:
+        if parent not in world_frames or child not in world_frames:
+            return False, {"arm_check": "skipped:fk_incomplete"}
+        radius = float(LINK_RADII_M[key])
+        distances = _point_segment_distance(nearby, world_frames[parent], world_frames[child])
+        gap = float(np.min(distances)) - radius
+        if gap < 0.0:
+            blocked.append(f"{parent}->{child}")
+        if gap < worst_gap:
+            worst_gap = gap
+            worst_name = f"{parent}->{child}"
+    return bool(blocked), {
+        "arm_check": "checked",
+        "arm_blocked_links": blocked,
+        "arm_min_clearance_m": None if not np.isfinite(worst_gap) else round(float(worst_gap), 4),
+        "arm_min_clearance_link": worst_name,
+        "arm_points_checked": int(nearby.shape[0]),
+    }
 
 
 @dataclass(frozen=True)
@@ -138,6 +280,20 @@ class IsaacPosePlanner:
                 world_map = None
         if world_map is None:
             return PoseFeasibility(feasible=False, reason="no_map", detail={"wired": True})
+        # Occupied voxels (target + environment) for the arm keep-out, read once
+        # per call: the map does not change inside one planning call.  A missing
+        # or broken map only skips the arm check -- it never changes a verdict.
+        occupied_points: np.ndarray | None = None
+        arm_skip_reason: str | None = None
+        try:
+            candidate_points = np.asarray(world_map.surface_points(), dtype=np.float64)
+            if candidate_points.ndim == 2 and candidate_points.shape[0] > 0:
+                occupied_points = candidate_points
+            else:
+                arm_skip_reason = "no_occupied_voxels"
+        except Exception as exc:  # pragma: no cover - map without surface_points
+            arm_skip_reason = f"map_unavailable:{type(exc).__name__}"
+
         grid: BaseGrid | None
         try:
             grid = sim.astar_grid() if hasattr(sim, "astar_grid") else None
@@ -245,10 +401,26 @@ class IsaacPosePlanner:
             # its whole failure budget discovering that at execution time.
             inside_base = self._camera_inside_base(sim, candidate_base, camera.translation)
             attempt["camera_inside_base"] = bool(inside_base)
+            # Whole-arm keep-out: the camera-only filter above let the D-arm put
+            # its shoulder 9 cm into a wing.  Only run it on plans that would
+            # otherwise be accepted, and only as a *veto* -- a skipped check
+            # (no voxels, no FK, no q_goal) changes nothing.
+            arm_blocked = False
+            if verdict.ok and not inside_base:
+                arm_blocked, arm_detail = arm_link_collision(
+                    chain,
+                    getattr(verdict, "q_goal", None),
+                    candidate_base.compose(base_from_arm),
+                    occupied_points,
+                    arm_skip_reason,
+                )
+                attempt.update(arm_detail)
             if verdict.ok and inside_base:
                 attempt["reason"] = "camera_inside_base"
+            elif verdict.ok and arm_blocked:
+                attempt["reason"] = "arm_link_collision"
             attempts.append(attempt)
-            if verdict.ok and not inside_base:
+            if verdict.ok and not inside_base and not arm_blocked:
                 return PoseFeasibility(
                     feasible=True,
                     reason="ok",
@@ -265,7 +437,13 @@ class IsaacPosePlanner:
                         "attempts": attempts,
                     },
                 )
-            best_failure = "camera_inside_base" if (verdict.ok and inside_base) else str(verdict.reason)
+            if verdict.ok and inside_base:
+                best_failure = "camera_inside_base"
+            elif verdict.ok and arm_blocked:
+                best_failure = "arm_link_collision"
+            else:
+                best_failure = str(verdict.reason)
+
         return PoseFeasibility(
             feasible=False,
             reason=best_failure,

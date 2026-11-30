@@ -38,8 +38,13 @@ ROOT = Path(__file__).resolve().parents[1]
 GT_DEFAULT = ROOT / "assets/aircraft_full/processed/aircraft_full.obj"
 LIFT_M = 0.45
 GRAZE_M = 0.02
+PENETRATION_EPS_M = 0.005
 MOUNT_M = 0.08  # camera offset beyond wrist_3
 STAND_FRACS = (0.794, -0.550)  # stations used by make_aircraft_full_scene.py
+
+#: Nominal UR10e body radii, single source: m2b/platform/physics_audit.py.
+from m2b.platform.physics_audit import CAMERA_RADIUS_M, LINK_RADII_M  # noqa: E402
+
 
 EPISODES = {
     "D·DeepSeek": ROOT / "runs/m5_v2/m5_D_deepseek_aircraft_full_p0_control42b_20261129_215919",
@@ -111,6 +116,26 @@ def chord(a: np.ndarray, b: np.ndarray, n: int = 21) -> np.ndarray:
     return a[None, :] * (1 - ts) + b[None, :] * ts
 
 
+def link_capsules(world: np.ndarray):
+    """Audit bodies as capsules: (part, a, b, radius); a=None means a sphere.
+
+    ``world`` is the 14-row FK sample list produced by ``joint_origins``:
+    0 base, 1 base_link_inertia, 2 shoulder_pan origin, 4 shoulder_lift,
+    6 elbow, 8 wrist1, 10 wrist2, 12 wrist3 (odd rows are post-rotation).
+    Radii come from ``m2b/platform/physics_audit.py`` so the offline audit and
+    the online monitor cannot drift apart.
+    """
+    s = world
+    return (
+        ("shoulder", None, s[2], LINK_RADII_M["shoulder"]),
+        ("upper_arm", s[2], s[6], LINK_RADII_M["upper_arm"]),
+        ("elbow", None, s[6], LINK_RADII_M["elbow"]),
+        ("forearm", s[6], s[8], LINK_RADII_M["forearm"]),
+        ("wrist1", s[8], s[10], LINK_RADII_M["wrist1"]),
+        ("wrist2", s[10], s[12], LINK_RADII_M["wrist2"]),
+    )
+
+
 def audit(name: str, episode: Path, mesh: trimesh.Trimesh, chain, query) -> dict:
     steps = list((d_arm_steps if name.startswith("D·") else h_arm_steps)(episode))
     if not steps:
@@ -127,6 +152,8 @@ def audit(name: str, episode: Path, mesh: trimesh.Trimesh, chain, query) -> dict
 
     cam_d, joint_d = [], []
     worst_joint = (-1, 9.9, -1)
+    worst_body = (float("inf"), "", -1)
+    penetrations: list[dict] = []
     for idx, cam, base, q in steps:
         origins = joint_origins(chain, q) + offset
         world = (base @ np.hstack([origins, np.ones((len(origins), 1))]).T).T[:, :3]
@@ -136,6 +163,23 @@ def audit(name: str, episode: Path, mesh: trimesh.Trimesh, chain, query) -> dict
         joint_d.append(float(dist[1:].min()))
         if dist[1:].min() < worst_joint[1]:
             worst_joint = (idx, float(dist[1:].min()), int(np.argmin(dist[1:])))
+        # Body-level clearance: every link is a capsule (or a sphere at a
+        # joint), so a bare joint-origin test misses a thin forearm passing
+        # through a wing.  That is exactly what happened on 2026-11-30: the
+        # origin-only audit cleared H·GPT-6, while the forearm axis sat 0.7 mm
+        # from the surface with a 55 mm radius.
+        bodies: dict[str, float] = {"camera": float(dist[0]) - CAMERA_RADIUS_M}
+        for part, a, b, radius in link_capsules(world):
+            samples = np.asarray(b, float)[None, :] if a is None else chord(a, b, n=25)
+            near = float(np.linalg.norm(query.on_surface(samples)[0] - samples, axis=1).min())
+            bodies[part] = near - radius
+        deepest = min(bodies.items(), key=lambda kv: kv[1])
+        if deepest[1] < worst_body[0]:
+            worst_body = (deepest[1], deepest[0], int(idx))
+        if deepest[1] < -PENETRATION_EPS_M:
+            penetrations.append(
+                {"step": int(idx), "part": deepest[0], "depth_m": round(-deepest[1], 4)}
+            )
 
     cams = np.asarray([s[1] for s in steps], float)
     path = np.vstack([chord(cams[i], cams[i + 1]) for i in range(len(cams) - 1)])
@@ -159,6 +203,11 @@ def audit(name: str, episode: Path, mesh: trimesh.Trimesh, chain, query) -> dict
         "joint_min_m": round(min(joint_d), 4),
         "joint_min_step": worst_joint[0],
         "joint_min_index": worst_joint[2],
+        "body_min_m": round(worst_body[0], 4),
+        "body_min_part": worst_body[1],
+        "body_min_step": worst_body[2],
+        "penetration_steps": len(penetrations),
+        "penetrations": penetrations,
         "chord_min_m": round(float(path_d.min()), 4),
         "base_stand_min_m": round(min(base_clear), 4),
         "base_height_m": round(float(steps[0][2][2, 3]), 3),
@@ -199,3 +248,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

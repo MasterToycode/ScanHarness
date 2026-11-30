@@ -221,6 +221,9 @@ def main() -> int:
             map_res_m=float(args.map_res),
             safety_filter_enabled=bool(args.safety_filter),
             save_views=False,
+            # Passive M5 physical audit: same file layout in both arms.  The
+            # recorder creates ``episode_dir`` below; only the path is fixed here.
+            physics_log_path=str(episode_dir / "physics.jsonl"),
             # Objects larger than the default workcell (aircraft_full spans
             # 2.71 m) need a bigger map or the wingtips fall outside it.  Only
             # applied when given, so existing runs keep their exact bounds.

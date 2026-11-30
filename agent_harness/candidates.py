@@ -236,6 +236,52 @@ def _base_xy_with_clearance(
     return pushed, measured, bool(measured + 1e-9 >= clearance_m)
 
 
+def _column_blocked_by_surface(
+    surface_points_xyz: np.ndarray | None,
+    base_xy: np.ndarray,
+    base_z_m: float,
+    radius_m: float,
+    height_m: float,
+) -> tuple[bool, float | None]:
+    """Would this stand put the chassis shoulder column inside observed surface?
+
+    The chassis carries a *vertical* column from its deck up to the shoulder:
+    the arm mount plus the shoulder shell.  Nothing in the M2-B4 safety filter
+    looks at it (``safety.camera_inside_base`` checks the camera only), so on
+    2026-11-30 a stand under a low overhang drove the shoulder 9 cm into a wing
+    with 1.91 cm of shoulder-centre clearance
+    (``docs/M5_PHYSICAL_AUDIT_20261130.md``).
+
+    The test is the same observed-surface test the XY clearance uses, lifted to
+    3D: an observed SURFACE voxel counts as a column hit when
+
+    * its horizontal distance to the stand is below ``radius_m`` (the shoulder
+      shell radius plus margin), **and**
+    * its height is inside ``[base_z_m, base_z_m + height_m]`` -- the column is
+      anchored to the *planned* base height, so it is object-independent.
+
+    ``surface_points_xyz`` is the observed target surface (Nx3 metres); an empty
+    or absent array means "no surface observed", which is not a block.
+
+    Returns ``(blocked, nearest_horizontal_distance_m_or_None)``.
+    """
+
+    if surface_points_xyz is None or not (radius_m > 0.0) or not (height_m > 0.0):
+        return False, None
+    points = np.asarray(surface_points_xyz, dtype=np.float64)
+    if points.ndim != 2 or points.shape[0] == 0:
+        return False, None
+    z_lo = float(base_z_m)
+    z_hi = z_lo + float(height_m)
+    band = (points[:, 2] >= z_lo) & (points[:, 2] <= z_hi)
+    if not bool(band.any()):
+        return False, None
+    xy = np.asarray(base_xy, dtype=np.float64)[:2]
+    distances = np.linalg.norm(points[band][:, :2] - xy[None, :], axis=1)
+    nearest = float(np.min(distances))
+    return bool(nearest < float(radius_m)), nearest
+
+
 def _gain_terms(
     cfg: "CandidateGenerationConfig",
     surface_gain: float,
@@ -345,6 +391,20 @@ class CandidateGenerationConfig:
     #: ``base_clearance_satisfied=False`` instead of being silently dropped.
     #: 0.45 m is a chassis/camera clearance (observer property).
     base_min_object_clearance_m: float = 0.45
+    #: Shoulder-column keep-out, checked in 3D against the observed surface.
+    #: The column is the fixed vertical stack the chassis carries *above its own
+    #: base frame*: arm mount 0.42 + shoulder axis 0.18 (the FK puts shoulder_pan
+    #: at z=0.6007 with the 0.42 mount) + shoulder shell radius 0.11 = 0.71.
+    #: The 0.24 m deck height is **not** a stacked term: it is the bottom of the
+    #: column, and the band already starts at ``base_z_m``, so only the part above
+    #: the base frame counts.  A shorter band (0.62) leaves the top 9 cm of the
+    #: shoulder shell uncovered -- exactly where the 2026-11-30 wing strike landed
+    #: (wing underside 0.824 m vs shoulder centre 0.840 m,
+    #: ``docs/M5_PHYSICAL_AUDIT_20261130.md``).  ``base_column_radius_m`` is the
+    #: 0.11 m shoulder shell plus 0.04 m of margin.  Both are observer properties;
+    #: a taller band can only block more stands, never fewer.
+    base_column_radius_m: float = 0.15
+    base_column_height_m: float = 0.71
     eye_z_min_m: float = 0.12
     eye_z_max_m: float = 0.95
     max_patches: int = 8
@@ -1024,7 +1084,13 @@ class GlobalCandidateProvider:
             arm_cost: float | None = None
             clearance: float | None = None
             motion_cost: float | None = None
-            if checked < cfg.max_feasibility_checks and chain is not None and current_q is not None:
+            # A stand whose shoulder column is inside observed surface is not a
+            # place to drive to, so it is decided before IK: no feasibility check
+            # is spent on it and the reason is explicit rather than "not checked".
+            if bool(seed.metadata.get("base_column_blocked", False)):
+                feasible = False
+                reason = "base_column_blocked"
+            elif checked < cfg.max_feasibility_checks and chain is not None and current_q is not None:
                 checked += 1
                 view = ViewCandidate(
                     candidate_id=seed.candidate_id,
@@ -1152,6 +1218,14 @@ class GlobalCandidateProvider:
             "feasible_count": sum(1 for c in candidates if c.feasible is True),
             "infeasible_count": sum(1 for c in candidates if c.feasible is False),
             "unchecked_count": sum(1 for c in candidates if c.feasible is None),
+            # Shoulder-column keep-out: how many stands the 3D column test removed
+            # from the feasible set (they stay in the pool, flagged in metadata).
+            "column_blocked": bool(
+                any(bool(c.metadata.get("base_column_blocked", False)) for c in candidates)
+            ),
+            "column_blocked_count": sum(
+                1 for c in candidates if bool(c.metadata.get("base_column_blocked", False))
+            ),
             "feasibility_checks": checked,
             "by_source": by_source,
             "by_source_feasible": by_source_feasible,
@@ -1498,6 +1572,20 @@ class GlobalCandidateProvider:
                         ring_min,
                         ring_max,
                     )
+                    # Shoulder-column keep-out.  XY clearance is not enough: the
+                    # chassis can be 0.30 m clear of the nearest surface in plan and
+                    # still have its shoulder buried in an overhang above it.  The
+                    # stand is *kept* (real geometry -- dropping it would shrink the
+                    # pool the agent sees) but flagged, and ``generate()`` refuses to
+                    # report it feasible.  Object-agnostic: only observed 3D voxels
+                    # and two observer constants enter.
+                    column_blocked, column_clearance_m = _column_blocked_by_surface(
+                        surface_points_xyz,
+                        base_xy,
+                        float(cfg.base_z_m),
+                        float(cfg.base_column_radius_m),
+                        float(cfg.base_column_height_m),
+                    )
                     yaw = math.atan2(point[1] - base_xy[1], point[0] - base_xy[0])
                     base = _yaw_transform(float(base_xy[0]), float(base_xy[1]), yaw, float(cfg.base_z_m))
                     anchor = target.patch_ids[0] if target.patch_ids else (target.frontier_ids[0] if target.frontier_ids else "fb")
@@ -1538,6 +1626,15 @@ class GlobalCandidateProvider:
                                     None
                                     if base_clearance_m is None
                                     else round(float(base_clearance_m), 4)
+                                ),
+                                # Column verdict on the final stand; ``False`` on
+                                # ``base_column_clearance_m is None`` means the
+                                # column was never tested (no surface observed).
+                                "base_column_blocked": bool(column_blocked),
+                                "base_column_clearance_m": (
+                                    None
+                                    if column_clearance_m is None
+                                    else round(float(column_clearance_m), 4)
                                 ),
                             },
                         )

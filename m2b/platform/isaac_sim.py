@@ -73,6 +73,7 @@ from ..mobile.trace import MotionTracer
 from .action import ActionResult, ActionType, RobotAction
 from .camera_pipeline import RawCapture, build_sensor_frame
 from .observation import ObservationBundle, RobotState, SensorFrame
+from .physics_audit import audit_step
 from .quality import QualityConfig
 from .safety import ViewSafetyConfig, ViewSafetyResult, ViewSafetyValidator
 from .target_mask import TargetMaskResult, TargetMaskSource
@@ -80,6 +81,18 @@ from .target_mask import TargetMaskResult, TargetMaskSource
 MOBILE_BASE_FRAME = "mobile_base"
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SCENE_USD = PROJECT_ROOT / "assets" / "m2b1" / "m2b1_workcell.usd"
+
+#: Arm mounting offset from the URDF ``base_link`` origin, in the mobile-base
+#: frame.  The URDF chain parsed by ``rgbd_recon.robot.urdf_chain`` starts at
+#: the arm's own ``base_link`` and therefore has no chassis mounting plate:
+#: without this offset the shoulder sits at z~=0.18 m instead of ~=0.60 m.
+#: Value measured 2026-11-30 from the four recorded scan episodes by solving
+#: the recorded camera poses against URDF FK (residual 0.0 m on the D episodes,
+#: <=1 cm on H); see ``docs/M5_PHYSICAL_AUDIT_20261130.md``.  It equals
+#: ``m2b.mobile.robot.ARM_MOUNT_TRANSLATION_M``; it is repeated here so the
+#: audit does not depend on a live robot object.  The mount yaw is 0.0 rad in
+#: this workcell; a nonzero yaw would require rotating this offset, not adding it.
+ARM_MOUNT_OFFSET_BASE_M = (0.05, 0.0, 0.42)
 
 
 # ---------------------------------------------------------------------------
@@ -156,6 +169,117 @@ def parse_step_index(action_id: Any) -> tuple[int | None, str]:
     if not match:
         return None, DIAG_UNAVAILABLE
     return max(0, int(match.group(1)) - 1), "plan_id_inferred"
+
+
+#: Joint names whose axis origins become audit spheres.  ``upper_arm`` and
+#: ``forearm`` are link midpoints, not URDF joints (see ``physics_audit``).
+_PHYSICS_AXIS_JOINTS = (
+    "shoulder_pan_joint",
+    "shoulder_lift_joint",
+    "elbow_joint",
+    "wrist_1_joint",
+    "wrist_2_joint",
+    "wrist_3_joint",
+)
+
+
+def _physics_joint_origins_base(chain: Any, joint_positions_rad: Any) -> np.ndarray:
+    """Return the 7 arm audit-sphere centres in the mobile-base frame.
+
+    ``joint_origins_base`` in :func:`physics_audit.audit_step` expects the
+    order ``shoulder, elbow, upper_arm, forearm, wrist1, wrist2, wrist3``.
+    Shoulder/elbow/wrist entries are URDF joint-axis origins; ``upper_arm``
+    and ``forearm`` are the midpoints of the two long bones so those links are
+    covered too.  The URDF chain has no chassis mounting offset, so
+    :data:`ARM_MOUNT_OFFSET_BASE_M` is added last.
+    """
+
+    from rgbd_recon.robot.urdf_chain import _joint_origin
+
+    q = np.asarray(joint_positions_rad, dtype=np.float64)
+    if q.shape != (6,):
+        raise ValueError(f"expected 6 joint values, got {q.shape}")
+    if not np.all(np.isfinite(q)):
+        raise ValueError("joint values must be finite")
+
+    transform = np.eye(4, dtype=np.float64)
+    frames: dict[str, np.ndarray] = {}
+    index = 0
+    for joint in chain.chain:
+        transform = transform @ _joint_origin(joint)
+        if joint.type == "revolute":
+            transform = transform @ chain._revolute_matrix(joint, float(q[index]))
+            frames[joint.name] = transform.copy()
+            index += 1
+    missing = [name for name in _PHYSICS_AXIS_JOINTS if name not in frames]
+    if missing:
+        raise ValueError(f"URDF chain is missing joints {missing}")
+
+    shoulder = frames["shoulder_pan_joint"][:3, 3]
+    shoulder_lift = frames["shoulder_lift_joint"][:3, 3]
+    elbow = frames["elbow_joint"][:3, 3]
+    wrist1 = frames["wrist_1_joint"][:3, 3]
+    wrist2 = frames["wrist_2_joint"][:3, 3]
+    wrist3 = frames["wrist_3_joint"][:3, 3]
+    origins = np.stack(
+        [
+            shoulder,
+            elbow,
+            0.5 * (shoulder_lift + elbow),
+            0.5 * (elbow + wrist1),
+            wrist1,
+            wrist2,
+            wrist3,
+        ],
+        axis=0,
+    )
+    return origins + np.asarray(ARM_MOUNT_OFFSET_BASE_M, dtype=np.float64)
+
+
+def _physics_link_samples_base(
+    chain: Any, joint_positions_rad: Any, *, samples_per_link: int = 5
+) -> dict[str, "np.ndarray"]:
+    """Return interior sample points along the four long links, base frame.
+
+    Sphere centres at the joints are not enough: a thin forearm can pass
+    straight through a wing while both of its end joints stay clear (measured
+    2026-11-30, 0.1 mm axis clearance with a 55 mm radius).  These samples are
+    fed to :func:`physics_audit.audit_step` as ``link_points`` so the online
+    monitor sees the same capsules the offline audit does.
+    """
+
+    from rgbd_recon.robot.urdf_chain import _joint_origin
+
+    q = np.asarray(joint_positions_rad, dtype=np.float64)
+    if q.shape != (6,):
+        raise ValueError(f"expected 6 joint values, got {q.shape}")
+    if not np.all(np.isfinite(q)):
+        raise ValueError("joint values must be finite")
+
+    transform = np.eye(4, dtype=np.float64)
+    frames: dict[str, np.ndarray] = {}
+    index = 0
+    for joint in chain.chain:
+        transform = transform @ _joint_origin(joint)
+        if joint.type == "revolute":
+            transform = transform @ chain._revolute_matrix(joint, float(q[index]))
+            frames[joint.name] = transform.copy()
+            index += 1
+
+    def point(name: str) -> "np.ndarray":
+        return frames[name][:3, 3] + np.asarray(ARM_MOUNT_OFFSET_BASE_M, dtype=np.float64)
+
+    spans = {
+        "upper_arm": (point("shoulder_pan_joint"), point("elbow_joint")),
+        "forearm": (point("elbow_joint"), point("wrist_1_joint")),
+        "wrist1": (point("wrist_1_joint"), point("wrist_2_joint")),
+        "wrist2": (point("wrist_2_joint"), point("wrist_3_joint")),
+    }
+    t = np.linspace(0.0, 1.0, int(samples_per_link))[:, None]
+    return {
+        part: (a[None, :] * (1.0 - t) + b[None, :] * t)
+        for part, (a, b) in spans.items()
+    }
 
 
 def diag_number(value: Any, digits: int = 12) -> Any:
@@ -463,6 +587,9 @@ class IsaacScanConfig:
     yaw_tolerance_rad: float = math.radians(2.0)
     # M2-B4 passive base-motion trace (does not change control output)
     motion_trace_dir: str | None = None
+    # M5 passive physical audit (record-only; None disables all writes).  The
+    # D and H entry scripts set this to ``<episode_dir>/physics.jsonl``.
+    physics_log_path: str | None = None
     # artifacts
     save_views: bool = True
     view_match_m: float = 0.05
@@ -569,6 +696,12 @@ class IsaacScanSimulator:
         self._built = False
         self._done = False
         self._scene_usd = Path(self.config.scene_usd)
+        # Passive physical audit state.  ``_physics_step`` is the fallback
+        # executed-action ordinal; D arm ids (``direct_sNNN``) carry the real
+        # decision step, which is parsed in ``_record_physics_audit``.
+        self._physics_step = 0
+        self._physics_summary_written = False
+        self._physics_chain: Any = None
         # Stage C diagnostics: env-gated; None means no extra reads/writes.
         self._diag_init()
 
@@ -672,6 +805,12 @@ class IsaacScanSimulator:
             "observation_valid": bool(result.observation_valid),
             "detail": dict(result.detail),
         }
+        # Passive audit: record-only, after the action's own result is complete.
+        # It must never change the returned ActionResult or raise into execute().
+        try:
+            self._record_physics_audit(action, result)
+        except Exception as exc:  # pragma: no cover - monitoring must never block
+            self._log(f"physics audit skipped: {type(exc).__name__}: {exc}")
         return result
 
     def update(self, observation: ObservationBundle, result: ActionResult) -> None:
@@ -702,6 +841,12 @@ class IsaacScanSimulator:
         report = self._diag_report()
         if report:
             payload["diag"] = report
+        # Passive audit summary; idempotent and isolated so the returned map
+        # summary is byte-for-byte what it was before this feature existed.
+        try:
+            self.finalize_physics_audit()
+        except Exception as exc:  # pragma: no cover - monitoring must never block
+            self._log(f"physics summary skipped: {type(exc).__name__}: {exc}")
         return payload
 
     def map_snapshot(self) -> dict[str, Any]:
@@ -723,6 +868,174 @@ class IsaacScanSimulator:
     def execution_snapshot(self) -> dict[str, Any]:
         """JSON-safe view of the last executed action."""
         return dict(self._last_execution)
+
+    # -- passive physical audit --------------------------------------------
+
+    def _physics_log_file(self) -> Path | None:
+        """Configured JSONL path, or ``None`` (the audit is silently disabled)."""
+
+        raw = self.config.physics_log_path
+        if raw is None or not str(raw).strip():
+            return None
+        return Path(raw)
+
+    def _physics_surface_points(self) -> np.ndarray:
+        """Read-only SURFACE voxel centres of the **target** layer only.
+
+        The environment layer is deliberately excluded: it merges the support
+        stands with whatever the wrist camera saw of the robot itself (the
+        ``robot`` semantic class goes to the env map), so using it for the
+        camera/arm clearance would report the arm colliding with its own
+        previously observed body.  The base check gets the env points through
+        ``_physics_base_obstacle_points`` instead, where a chassis overlap with
+        a stand is still visible.
+        """
+
+        if self.target_env is None:
+            return np.zeros((0, 3), dtype=np.float64)
+        return np.asarray(self.target_env.target.surface_points(), dtype=np.float64)
+
+    def _physics_base_obstacle_points(self) -> np.ndarray:
+        """Read-only env-layer points in the chassis height band (base check)."""
+
+        if self.target_env is None:
+            return np.zeros((0, 3), dtype=np.float64)
+        try:
+            points = self.target_env.obstacle_points()
+        except (AttributeError, ValueError, TypeError):
+            # A map double without the obstacle query simply has no base
+            # diagnostic; the camera/arm audit must still run.
+            return np.zeros((0, 3), dtype=np.float64)
+        return np.asarray(points, dtype=np.float64)
+
+    def _physics_chain_or_load(self) -> Any:
+        if self._physics_chain is None:
+            from rgbd_recon.robot.urdf_chain import load_ur10e_chain
+
+            self._physics_chain = load_ur10e_chain()
+        return self._physics_chain
+
+    def _record_physics_audit(self, action: RobotAction, result: ActionResult) -> None:
+        """Append one passive clearance record; never called by a policy path."""
+
+        path = self._physics_log_file()
+        if path is None:
+            return
+        step = int(self._physics_step)
+        step_source = "executed_action_ordinal"
+        # The D arm names actions ``direct_sNNN`` where NNN is the runner's
+        # 0-based decision step (history is appended for every move decision,
+        # including safety-rejected ones).  Recovering it keeps the JSONL
+        # aligned with ``clouds/step_NNN.npz`` even when a step executes no
+        # action.  H arm ids (``plan_...``) are not decision-step numbered, so
+        # they keep the executed-action ordinal and are joined by action_id.
+        match = re.match(r"^direct_s(\d+)", str(result.action_id or ""))
+        if match:
+            step = max(0, int(match.group(1)))
+            step_source = "action_id_direct_s"
+        payload: dict[str, Any] = {
+            "step": step,
+            "step_source": step_source,
+            "action_id": result.action_id,
+            "action_type": action.action_type.value,
+            "execution_status": result.execution_status,
+        }
+        try:
+            payload.update(self._physics_audit(step, result))
+        except Exception as exc:
+            # A missing URDF / malformed pose is recorded, not raised: the
+            # episode must behave exactly as if this monitor did not exist.
+            payload["skipped"] = f"audit_error:{type(exc).__name__}: {exc}"
+        self._physics_step += 1
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(payload, ensure_ascii=False) + "\n")
+        violations = payload.get("violations") or ()
+        if violations:
+            self._log(
+                f"physics step {step}: {len(violations)} violation(s), "
+                f"penetration {float(payload.get('penetration_m') or 0.0):.4f} m"
+            )
+
+    def _physics_audit(self, step: int, result: ActionResult) -> dict[str, Any]:
+        if self.target_env is None:
+            return {"skipped": "no_target_env_map"}
+        surface = self._physics_surface_points()
+        if surface.shape[0] == 0:
+            return {"skipped": "no_observed_surface"}
+        camera_pose = result.actual_camera_pose
+        base_pose = result.actual_base_pose
+        joints = result.actual_arm_state_rad
+        if camera_pose is None or base_pose is None or joints is None:
+            return {"skipped": "missing_actual_pose"}
+        chain = self._physics_chain_or_load()
+        origins = _physics_joint_origins_base(chain, joints)
+        return audit_step(
+            step=step,
+            surface_points=surface,
+            camera_xyz=np.asarray(camera_pose.translation, dtype=np.float64),
+            joint_origins_base=origins,
+            base_pose_matrix=base_pose.matrix(),
+            base_height_m=0.24,
+            base_obstacle_points=self._physics_base_obstacle_points(),
+            link_points=_physics_link_samples_base(chain, joints),
+        )
+
+    def finalize_physics_audit(self) -> dict[str, Any] | None:
+        """Write ``physics_summary.json`` next to the JSONL; idempotent.
+
+        Returns the summary on the first successful call and ``None`` when the
+        audit is disabled or the summary was already written.
+        """
+
+        path = self._physics_log_file()
+        if path is None:
+            return None
+        if self._physics_summary_written:
+            return None
+        steps = 0
+        violations_total = 0
+        max_penetration: float | None = None
+        by_part: dict[str, int] = {}
+        if path.is_file():
+            with path.open("r", encoding="utf-8") as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        row = json.loads(line)
+                    except (json.JSONDecodeError, TypeError):
+                        continue
+                    if not isinstance(row, dict) or "step" not in row:
+                        continue
+                    steps += 1
+                    penetration = row.get("penetration_m")
+                    if isinstance(penetration, (int, float)) and math.isfinite(
+                        float(penetration)
+                    ):
+                        value = float(penetration)
+                        max_penetration = (
+                            value if max_penetration is None else max(max_penetration, value)
+                        )
+                    violations = row.get("violations")
+                    if not isinstance(violations, list):
+                        continue
+                    for violation in violations:
+                        if not isinstance(violation, dict):
+                            continue
+                        part = str(violation.get("part", "unknown"))
+                        by_part[part] = by_part.get(part, 0) + 1
+                        violations_total += 1
+        summary = {
+            "steps": steps,
+            "violations_total": violations_total,
+            "max_penetration_m": max_penetration,
+            "by_part": by_part,
+        }
+        write_json(path.with_name("physics_summary.json"), summary)
+        self._physics_summary_written = True
+        return summary
 
     # -- scene construction -------------------------------------------------
 

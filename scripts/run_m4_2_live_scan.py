@@ -914,6 +914,8 @@ def main() -> int:
             map_res_m=float(args.map_res),
             safety_filter_enabled=bool(args.safety_filter),
             save_views=False,
+            # Passive M5 physical audit: same file layout in both arms.
+            physics_log_path=str(episode_dir / "physics.jsonl"),
             # Only override the spawn when asked: an experiment that varies the
             # initial pose must be able to, and a run that does not must keep the
             # simulator defaults byte for byte.
@@ -1187,6 +1189,12 @@ def main() -> int:
             f"scan {_TARGET_PHRASES.get(args.object_id, 'the target object')} "
             f"with {getattr(policy, 'name', args.policy)}"
         )
+        # The H loop never calls ``evaluate()``; finalize the passive physical
+        # audit here.  Idempotent, and a failure must not lose the episode.
+        try:
+            simulator.finalize_physics_audit()
+        except Exception as exc:  # pragma: no cover - monitoring must not block
+            print(f"[m4-2] physics summary skipped: {type(exc).__name__}: {exc}", flush=True)
         harness = wrapped.harness
         terminal_status = dict(step_log[-1] if step_log else {"episode_id": episode_id})
         terminal_status.update(phase="TERMINATED", termination=result.termination,

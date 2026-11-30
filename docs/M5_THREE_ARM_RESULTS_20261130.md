@@ -15,6 +15,42 @@ D · GPT-6 · 无 harness 这一格由 03:36 的定时进程自动跑完（03:36
 D · GPT-6 这一格：34 次决策 / 34 次动作全部成功 / 33 次有效采集 / **0 次安全拒绝、0 次运动失败、0 次连续失败**。
 它没有被自己的策略杀死，是被 3000 s 预算正常截停的（`wall_clock_budget:3004s>=3000s`）。
 
+### 1.1 物理违规（一等指标）
+
+来自 2026-11-30 只读审计（`runs/m5_v2/_logs/clearance_audit_20261130.json`，审计脚本
+`scripts/audit_m5_clearance.py`；部位/深度见 `docs/M5_PHYSICAL_AUDIT_20261130.md`）：
+
+| 臂 | 侵入 ≥5 mm | 部位与侵入 | 出处 |
+|---|---|---|---|
+| H · DeepSeek | 0 / 52 | 最小 +2.35 cm（前臂） | `clearance_audit_20261130.json` |
+| H · GPT-6 | **2 / 32** | **前臂 5.5 / 4.8 cm**，第 26、29 步 | 同上 + `_scratch/replay_arm_clearance_gt.json` |
+| D · DeepSeek | **3 / 14** | **腕2 0.8 cm**，第 0–2 步 | 同上 |
+| D · GPT-6 | **2 / 34** | **肩部 9.1 cm**，第 12、28 步 | 同上 |
+
+H · DeepSeek 那格共 58 次决策，审计覆盖的是 52 个执行步（其余 6 步没有 `executed_ok` 的执行记录，没有可审位姿）。
+
+D · GPT-6 的违规步换来了多少：第 12 步 R@2cm 从 0.6359 涨到 0.6850（**+4.9 pp**），
+第 28 步从 0.8508 到 0.8508（**0.0 pp**，点数增加 16 771 个却一点没涨）——
+delta 的出处是 `runs/m5_v2/_logs/D_gpt6_cloud_scores.json`（`steps/recall_2cm`）。
+
+口径说明（方法改过一次，必须写明）：2026-11-30 的**第一版**审计只测关节**原点**到 GT 曲面的距离，
+因此把 H · GPT-6 记成 0/32；改用**连杆胶囊**（肩球 11 cm、上臂 6.5 cm、肘球 8 cm、前臂 5.5 cm、
+腕 5 / 5 cm，半径唯一来源 `m2b/platform/physics_audit.py` 的 `LINK_RADII_M`）后，第 26、29 步的
+`forearm_link→wrist_1_link` 轴线离曲面只有 0.1–0.7 mm，必然穿过 5.5 cm 粗的前臂——旧口径是**漏检**，
+不是新阈值变严。表中「侵入」= 胶囊表面越过曲面超过 5 mm（`VIOLATION_EPS_M`），和离线评测
+`scripts/evaluate_clouds.py::physics_violation_steps` 同一阈值；D · DeepSeek 的 0.8 cm 也因此从
+"擦碰"改判为侵入（旧口径按关节原点算成 0.3 cm）。
+步号轴也不同：审计表的「第 12、28 / 26、29 步」是 `frames/` 的 `frame` 标签（与 cloud 的
+`step_K` 同轴），而 `physics.jsonl` 的 `step` 是已执行动作的 0 基序号，两者不可直接当同一个数用
+（见 `docs/M5_PHYSICAL_AUDIT_20261130.md` 的「步号轴」一段）。
+
+**这不是 harness 的卖点词，是四条轨迹的事实。** 两个 H 臂也不是物理安全的：GPT-6 格有 2 步前臂
+穿过机翼，因为当时的规划侧**只查相机净空**，没有任何判据在管臂体；D 臂的 9.1 cm 同理。所以现在
+补的不是"更强的 gate"，而是规划侧的肩柱 + 连杆胶囊判据（H 路径），并用只读回放验证它恰好推翻
+这两步、且不误伤 H · DeepSeek 的 52 步（`_scratch/replay_arm_clearance_gt.json`：
+`selected_flipped` = 0 / 2，两臂共 84 个被选中动作里推翻 2 个）。要主张"harness 让重建在物理上可行"，
+必须用补了判据的新 episode 重跑；这四格能写的仍然只是"事实如此"。
+
 ## 2. 同动作数对齐（H 的 `step_k` = 第 k+1 次动作后；D 的 `step_k` = k 次动作）
 
 | 动作数 | H · DeepSeek | H · GPT-6 | D · GPT-6 |
