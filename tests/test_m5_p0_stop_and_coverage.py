@@ -679,6 +679,86 @@ class TestExpandErrorFallback(_GainCase):
         self.assertFalse([s for s in result.steps if s.fallback_used])
 
 
+class _ExpandThenBlockedPolicy:
+    """Answers EXPAND with a contract-invalid ``STOP_BLOCKED``.
+
+    Reproduces the 2026-11-30 gate3 failure: GPT-6.1-sol said STOP_BLOCKED
+    without ``failed_candidate_ids`` or ``recovery_conditions`` and the episode
+    ended at decision step 39 as STOP_UNCERTAIN although 35 candidates were
+    feasible.
+    """
+
+    name = "expand_then_blocked"
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def reset(self, task: dict | None = None) -> None:  # pragma: no cover - protocol
+        return None
+
+    def update(self, action_result) -> None:  # pragma: no cover - protocol
+        return None
+
+    def decide(self, snapshot):
+        self.calls += 1
+        if self.calls == 1:
+            return make_decision(
+                decision_id="dec_expand_001",
+                snapshot=snapshot,
+                action=DecisionActionSpec(
+                    kind=DecisionAction.EXPAND_CANDIDATES,
+                    requested_view_directions=((1.0, 0.0, 0.0),),
+                    expand_reason="m5 expand-blocked fixture: widen the pool",
+                ),
+                reason="m5 expand-blocked fixture: widen the pool",
+                agent_name=self.name,
+            )
+        if self.calls == 2:
+            return make_decision(
+                decision_id="dec_blocked_002",
+                snapshot=snapshot,
+                action=DecisionActionSpec(
+                    kind=DecisionAction.STOP_BLOCKED,
+                    blocked_reason="no useful direction left",
+                ),
+                reason="m5 expand-blocked fixture: give up without an audit trail",
+                agent_name=self.name,
+            )
+        views = snapshot.get("candidate_views") or {}
+        rows = views.get("candidate_list") or []
+        chosen = next((row for row in rows if row.get("feasible") is not False), None)
+        return make_decision(
+            decision_id=f"dec_after_{self.calls:03d}",
+            snapshot=snapshot,
+            action=DecisionActionSpec(
+                kind=DecisionAction.SELECT_VIEW,
+                candidate_id=None if chosen is None else str(chosen.get("candidate_id")),
+            ),
+            reason="m5 expand-blocked fixture: keep scanning",
+            agent_name=self.name,
+        )
+
+
+class TestExpandContractFallback(_GainCase):
+    """A contract-invalid decision after EXPAND must not end a feasible episode."""
+
+    def test_invalid_blocked_after_expand_delegates_to_local_nbv(self) -> None:
+        policy = _ExpandThenBlockedPolicy()
+        result = self._run_loop(policy, steps=4)
+        self.assertNotEqual(result.code, "STOP_UNCERTAIN")
+        fallback_steps = [s for s in result.steps if s.fallback_used]
+        self.assertTrue(fallback_steps, "the invalid decision must fall back, not stop")
+        first = fallback_steps[0]
+        self.assertEqual(first.fallback_reason, "validator_rejected_after_expand")
+        self.assertEqual(first.execution_status, "executed_ok")
+        self.assertIn("validator_rejected_after_expand", first.notes)
+
+    def test_fallback_does_not_mask_a_really_empty_pool(self) -> None:
+        policy = _ExpandThenBlockedPolicy()
+        loop_result = self._run_loop(policy, steps=4)
+        self.assertNotEqual(loop_result.code, "STOP_ERROR")
+
+
 class TestQuotaTermination(_GainCase):
     """A quota refusal is not a contract error: stop, do not spin on fallbacks."""
 

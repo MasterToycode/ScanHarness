@@ -4666,28 +4666,25 @@ class AgentScanLoopV2:
                     )
                 if not validation.ok:
                     # A rejected decision after EXPAND is a policy/bookkeeping
-                    # mistake, not completion.  When the expanded pool still
-                    # holds a feasible candidate, let the local NBV continue
-                    # instead of ending the episode on a contract error.
+                    # mistake, not completion.  While the expanded pool still
+                    # holds a feasible candidate the local NBV continues; only a
+                    # genuinely empty pool ends the episode.  Narrowing this to
+                    # "*_infeasible" style codes used to kill healthy runs:
+                    # measured 2026-11-30, GPT-6.1-sol answered EXPAND with
+                    # STOP_BLOCKED without an audit trail and the episode died at
+                    # decision step 39 as STOP_UNCERTAIN although 35 candidates
+                    # were feasible.
                     rejected_codes = {issue.code for issue in validation.issues}
-                    recoverable = rejected_codes.intersection(
-                        {
-                            "no_feasible_candidate_for_revisit",
-                            "no_feasible_candidate_for_target_regions",
-                            "candidate_infeasible",
-                            "feasibility_not_checked",
-                        }
-                    )
                     fallback = None
-                    if recoverable and self._feasible_count(pool) > 0:
+                    if self._feasible_count(pool) > 0:
                         fallback = self._local_nbv_decision(
                             snapshot_dict,
                             pool,
                             decision_prefix="nbv_after_expand_denial",
                             reason=(
-                                "decision after EXPAND_CANDIDATES targeted a region "
-                                "without a feasible candidate; local NBV selects the "
-                                "best feasible candidate from the expanded pool"
+                                "decision after EXPAND_CANDIDATES was not "
+                                "contract-valid; local NBV selects the best "
+                                "feasible candidate from the expanded pool"
                             ),
                             agent_name="local_nbv_after_expand_denial",
                         )
@@ -4703,7 +4700,10 @@ class AgentScanLoopV2:
                             )
                             record.notes = tuple(record.notes) + (
                                 "local_nbv_after_expand_denial",
+                                "validator_rejected_after_expand",
                             )
+                            record.fallback_used = True
+                            record.fallback_reason = "validator_rejected_after_expand"
                             decision = fallback
                             validation = fallback_validation
                 if not validation.ok:
