@@ -77,6 +77,12 @@ PREREGISTERED_DIRECT_CONFIG_SHA256: dict[str, str] = {
     # config while carrying --condition D_deepseek, so it reports itself as
     # exploratory; every later main-table cell must use this key.
     "D_deepseek_v2": "726c871e928dcd9a9417e68538413a56156f7eda2c00719ca371416d8e991fc7",
+    # 2026-12-01: GPT-6.1-sol through the same magpie gateway.  The wall clock is a
+    # watchdog (15000 s), not the cost axis: the direct path needs 90-230 s per
+    # action on this 2.71 m object, so the 3000 s config would have cut it at ~18
+    # actions while the paired harness cell ran 55 decisions.  Same image budget
+    # (1 RGB, 768 px), same 2000-token completion cap and standoff policy.
+    "D_gpt61sol": "c4fdec85033dc5323638592e106e3a5b35f25a11084852c9db28d3d846017865",
 }
 
 
