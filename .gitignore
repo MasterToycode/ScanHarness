@@ -5,12 +5,17 @@ _frozen/
 _archive/
 _scratch/
 .codegraph/
+m3_2_2_attach_*/
+
+# Local environment secrets and databases.
+.env*
+*.db
 
 # Presentation/research media and static inputs (large binaries).
 presentation/
 research/
 sources/
-assets/
+/assets/
 
 # Binary artifacts wherever they appear.
 *.ply
@@ -30,6 +35,11 @@ assets/
 *.png
 *.jpg
 *.jpeg
+
+# Allow curated lightweight visual assets in docs/assets/.
+!docs/assets/*.png
+!docs/assets/*.jpg
+!docs/assets/*.gif
 
 # Python.
 __pycache__/
