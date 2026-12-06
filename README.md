@@ -31,7 +31,7 @@
 
 ## Overview
 
-Autonomous RGB-D 3D reconstruction of large, complex structures with a wheeled mobile manipulator requires jointly solving long-horizon spatial coverage and collision-free whole-body execution. Directly prompting Vision-Language Models (VLMs) for low-level poses or motor commands routinely collapses into kinematic failures, local loops, or premature completion hallucinations. **ScanHarness** decouples semantic VLM decision-making from geometry, motion planning, and safety verification through an object-agnostic harness—lifting online 2 cm Voxel `R@2cm` by **+71.0 pp (4.9×)** and 5 mm TSDF `R@2cm` by **+72.3 pp (6.2×)** over paired Direct VLM control with zero whole-body penetrations.
+Autonomous RGB-D 3D reconstruction of large, complex structures with a wheeled mobile manipulator requires jointly solving long-horizon spatial coverage and collision-free whole-body execution. Directly prompting Vision-Language Models (VLMs) for low-level poses or motor commands routinely collapses into kinematic failures, whereas pure geometric greedy planners stall in near-side local minima. **ScanHarness** decouples semantic VLM decision-making from geometry, motion planning, and safety verification through an object-agnostic harness—closing a **4-arm double ablation** with **0 whole-body penetrations across 52,165 physics ticks**: **+Harness** lifts online 2 cm Voxel `R@2cm` by **+71.0 pp (4.9×)** and 5 mm TSDF `R@2cm` by **+72.3 pp (6.2×)** over Direct VLM, while **+VLM** escapes `H·Greedy`'s `+X` 2/4-quadrant trap to full 4/4-quadrant 360° coverage in **half the views (20–22 vs. 40)**, gaining **+29.7 to +33.5 pp** on `Back (-X)`.
 
 ---
 
@@ -53,10 +53,10 @@ Autonomous RGB-D 3D reconstruction of large, complex structures with a wheeled m
 > **Release Scope (`v0.1.0`)**: The figures and table below report our strictly latest **2026-12-05 zero-clipping benchmark** on full-scale **NASA X-57 Maxwell** (`2.10 × 2.71 × 0.76 m`, `4.744 m²` surface area; `100,000` deterministic GT samples, `seed=0`; write-only `400k`-pt whole-body GT clearance monitor). This is the initial `v0.1.0` public release and benchmark results will be continuously updated as multi-seed and cross-object studies complete.
 
 <p align="center">
-  <img src="docs/assets/fig2_benchmark.png" alt="2026-12-05 Zero-Clipping NASA X-57 Benchmark Results" width="100%"/>
+  <img src="docs/assets/fig2_benchmark.png" alt="4-Arm Double-Ablation Zero-Clipping NASA X-57 Benchmark Results" width="100%"/>
 </p>
 <p align="center">
-  <em><strong>Figure 2.</strong> Quantitative evaluation on full-scale NASA X-57 Maxwell (2026-12-05 zero-clipping suite): (a) Harness vs. paired Direct VLM at <code>lift = 0.45 m</code> (+71.0 pp Voxel / +72.3 pp TSDF gain, 0 GT penetrations), (b) fixture-height ablation (<code>0.45 m</code> vs. <code>0.65 m</code>, +14.0 pp underside <code>-Z</code> recall), and (c) 5 mm sparse TSDF quality profile for <code>H·DeepSeek</code>.</em>
+  <em><strong>Figure 2.</strong> 4-Arm Double-Ablation benchmark on full-scale NASA X-57 Maxwell (zero-clipping suite, 52,165 combined physics ticks at <code>lift = 0.45 m</code> with 0 GT penetrations): (a) 4-arm comparison (<code>D·GPT-6Astra</code>, <code>H·Greedy</code>, <code>H·GPT-6Astra</code>, <code>H·DeepSeek</code>) demonstrating both <strong>+Harness</strong> (+71.0 pp Voxel / +72.3 pp TSDF) and <strong>+VLM</strong> (+6.92 pp Voxel, 4/4 quadrants in 0.5× views), (b) fixture-height ablation (<code>0.45 m</code> vs. <code>0.65 m</code>, +14.0 pp underside <code>-Z</code> recall), and (c) 5 mm sparse TSDF profile comparing <code>H·Greedy</code> (0 VLM) vs. <code>H·DeepSeek</code> (VLM).</em>
 </p>
 
 <p align="center">
@@ -66,16 +66,20 @@ Autonomous RGB-D 3D reconstruction of large, complex structures with a wheeled m
   <em><strong>Figure 3.</strong> 5 mm sparse TSDF reconstruction visual plate of NASA X-57 Maxwell: (a) isometric view, (b) side profile, (c) underside (<code>-Z</code>) belly and under-wing coverage, and (d) scale-matched comparison of ScanHarness vs. Direct VLM showing complete wingtip/tail recovery.</em>
 </p>
 
-### Quantitative Summary (NASA X-57 Zero-Clipping Benchmark, 2026-12-05)
+### Quantitative Summary (NASA X-57 4-Arm Double-Ablation Benchmark)
 
-| Arm / Configuration | Lift | Views (Calls) | Quadrants | GT Penetrations | Voxel `R@2cm` | TSDF `R@2cm` | TSDF `F@2cm` | Bottom `-Z` `R@2cm` (Vox / TSDF) | TSDF `Chamfer L1` / `bwd p50` | Termination |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| **H · DeepSeek** | `0.45 m` | 53 (71) | 4 / 4 | **0** (`+124.9 mm`) | 90.38% | **92.10%** | **95.36%** | 77.15% / 82.42% | **5.32 mm** / **2.20 mm** | `STOP_NO_PROGRESS` |
-| **H · GPT-6Astra (`n=2`)** | `0.45 m` | 21.0 ± 1.4 (30–32) | 4 / 4 | **0** (`+39.9` / `+154.9 mm`) | 89.20% ± 3.50% | 86.30% ± 5.33% | 87.28% | 78.26% / 74.90% | 10.38 mm / 6.81 mm | `STOP_BLOCKED` / `EXEC_FAIL` |
-| **D · GPT-6Astra (Direct)** | `0.45 m` | 1 (3) | 1 / 4 | 0 (`+165.9 mm`) | 18.24% | 13.99% | 24.55% | 9.90% / 7.87% | 157.12 mm / 1.00 mm | `STOP_EXECUTION_FAILURE` |
-| **H · GPT-6Astra (Ablation)** | `0.65 m` | 32 (49) | 4 / 4 | 1 graze\* (`-19.9 mm`) | **92.42%** | 89.91% | 92.77% | **92.22%** / **89.05%** | 8.50 mm / 5.44 mm | `STOP_NO_PROGRESS` |
+| Arm / Configuration | Lift | Views (Calls) | Quadrants | GT Penetrations | Voxel `R@2cm` | TSDF `R@2cm` | TSDF `F@2cm` | `Back (-X)` `R@2cm` (Vox / TSDF) | `Bottom (-Z)` `R@2cm` (Vox / TSDF) | TSDF `Chamfer L1` / `bwd p50` | Termination |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| **H · DeepSeek** | `0.45 m` | 53 (71) | 4 / 4 | **0** (`+124.9 mm`) | 90.38% | **92.10%** | **95.36%** | **99.3%** / **94.7%** | 77.2% / 82.4% | **5.32 mm** / **2.20 mm** | `STOP_NO_PROGRESS` |
+| **H · GPT-6Astra (`n=2`)** | `0.45 m` | 21.0 ± 1.4 (30–32) | 4 / 4 | **0** (`+39.9` / `+154.9 mm`) | 89.20% ± 3.50% | 86.30% ± 5.33% | 87.28% | 95.4% / 90.0% | 78.3% / 74.9% | 10.38 mm / 6.81 mm | `STOP_BLOCKED` / `EXEC_FAIL` |
+| **H · Greedy (No VLM)** | `0.45 m` | 40 (**0**) | 2 / 4 | **0** (`+132.2 mm`) | 82.28% | 79.62% | 86.33% | 65.7% / 62.6% | 67.0% / 65.4% | 11.86 mm / 5.58 mm | `STOP_NO_PROGRESS` |
+| **D · GPT-6Astra (Direct)** | `0.45 m` | 1 (3) | 1 / 4 | 0 (`+165.9 mm`) | 18.24% | 13.99% | 24.55% | 13.8% / 10.2% | 9.9% / 7.9% | 157.12 mm / 1.00 mm | `STOP_EXECUTION_FAILURE` |
+| **H · GPT-6Astra (Ablation)** | `0.65 m` | 32 (49) | 4 / 4 | 1 graze\* (`-19.9 mm`) | **92.42%** | 89.91% | 92.77% | 97.1% / 94.2% | **92.2%** / **89.1%** | 8.50 mm / 5.44 mm | `STOP_NO_PROGRESS` |
 
-<sub>*In the <code>lift = 0.65 m</code> ablation, 1 early <code>19.9 mm</code> conservative elbow-sphere graze occurred during linear joint-space retract while the true elbow axis stayed <code>+60.1 mm</code> outside the mesh skin. All four <code>lift = 0.45 m</code> runs recorded 0 whole-body GT penetrations across 39,761 combined physics ticks.</sub>
+- **Double-Ablation Closed Loop (`+Harness`)**: Comparing `H·GPT-6Astra` vs. `D·GPT-6Astra` yields **+71.0 pp (4.9×)** online 2 cm Voxel `R@2cm` and **+72.3 pp (6.2×)** 5 mm TSDF `R@2cm`—Direct VLM fails `0/3` motion attempts at spawn without feasibility screening and 3-state map awareness.
+- **Double-Ablation Closed Loop (`+VLM`)**: Comparing `H·GPT-6Astra` / `H·DeepSeek` vs. `H·Greedy` (0 VLM calls, `151,395` TSDF pts) shows pure geometric greedy stalls in the `+X` near-side local minimum (2/4 quadrants even after 40 views). Adding VLM planning escapes to full **4/4-quadrant 360° circumnavigation** in **half the views (20–22 vs. 40)**, gaining **+6.92 pp** mean (`+9.39 pp` v2; `+8.10 pp` DeepSeek) overall Voxel `R@2cm`, **+29.7 pp** (`+33.5 pp` DeepSeek) on `Back (-X)`, and **+11.3 pp** on `Bottom (-Z)`.
+
+<sub>*In the <code>lift = 0.65 m</code> ablation, 1 early <code>19.9 mm</code> conservative elbow-sphere graze occurred during linear joint-space retract while the true elbow axis stayed <code>+60.1 mm</code> outside the mesh skin. All five <code>lift = 0.45 m</code> runs (including <code>H·Greedy</code>) recorded <strong>0 whole-body GT penetrations across 52,165 combined physics ticks</strong>.</sub>
 
 ---
 
@@ -113,6 +117,7 @@ $env:OPENAI_BASE_URL="https://your-endpoint/v1"
 | :--- | :--- |
 | **Workstation** | NVIDIA RTX 5070 Ti (16 GB VRAM) · Windows 11 · Isaac Sim 6.2.0 · Python 3.12 |
 | **Core Stack** | NumPy 2.3 · SciPy 1.17 · Open3D 0.20 · Pillow · PyYAML · OpenAI Python SDK |
+| **H · Greedy (No VLM, `lift = 0.45 m`)** | 40 valid views · 0 VLM calls · 0 tokens · 58.8 min |
 | **H · GPT-6Astra (`lift = 0.45 m`, `n=2`)** | 20–22 valid views · 30–32 VLM calls · 0.91–0.97M total tokens · 53.0–57.7 min |
 | **H · DeepSeek (`lift = 0.45 m`)** | 53 valid views · 71 VLM calls · 1.93M total tokens · 113.7 min |
 | **H · GPT-6Astra (`lift = 0.65 m`)** | 32 valid views · 49 VLM calls · 1.48M total tokens · 91.3 min |
