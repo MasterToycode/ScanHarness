@@ -1,114 +1,112 @@
+<div align="center">
+
 # ScanHarness
 
-## Embodied metrology for autonomous 3D scanning
+**Embodied metrology for autonomous active 3D scanning**
 
-ScanHarness is a research and graduate-course project on high-precision autonomous
-3D scanning of industrial parts. The project studies how a robot can decide where
-to observe next, recover missing geometric evidence, and stop only when the scan
-has reached a useful quality level.
+[![Research status](https://img.shields.io/badge/status-research%20preview-0F766E?style=flat-square)](docs/demo/README.md)
+[![Latest demo](https://img.shields.io/badge/demo-H--v3%20simulation-0F766E?style=flat-square)](docs/demo/ScanHarness_H-v3_demo_2026-12-17.mp4)
+[![Platform](https://img.shields.io/badge/platform-Isaac%20Sim-475569?style=flat-square)](https://developer.nvidia.com/isaac/sim)
+[![License](https://img.shields.io/badge/license-MIT-64748B?style=flat-square)](LICENSE)
 
-The current research direction uses a fixed UR10e metrology station with a
-single-axis turntable. This removes mobile-base localization from the first
-high-precision experiments and gives the study a repeatable calibration and
-motion boundary.
+[Demo](#latest-demo) &nbsp;·&nbsp; [Results](#current-results) &nbsp;·&nbsp; [Research scope](#research-scope) &nbsp;·&nbsp; [Status](#project-status)
 
-> **Research preview**  The experiments and paper are still in progress. This
-> README is intentionally written at the system level. Core planning logic,
-> prompts, experiment manifests, private data, and implementation details are
-> not documented here and may change before a public release.
+</div>
 
-## What the system studies
+---
 
-- **Autonomous view selection**  The scanner combines broad scene coverage with
-  targeted re-observation of regions whose geometric evidence is still weak.
-- **Multi-scale feedback**  Coarse environmental information supports planning,
-  while a finer online quality representation guides additional measurements.
-- **Robot-aware execution**  Candidate observations are checked against the
-  robot, the turntable, and the workcell before execution.
-- **Reconstruction and audit**  Captured frames are fused into a dense surface
-  representation. Reconstruction quality and physical safety are evaluated as
-  separate evidence streams.
-- **Vision-language supervision**  A vision-language controller receives a
-  compact description of the current scan state and proposes the next allowed
-  action. Actions are validated by the execution layer before they can affect
-  the simulator.
+## Latest demo
 
-The central design principle is simple. A geometric signal should correspond to
-an observable failure mode and to a feasible corrective observation.
+<p align="center">
+  <a href="docs/demo/ScanHarness_H-v3_demo_2026-12-17.mp4"><strong>Download the latest 1080p H-v3 demo</strong></a>
+</p>
 
-## Current progress
+<p align="center">
+  <sub>Simulation replay of a fixed UR10e metrology station and single-axis turntable. The recording shows the reconstruction growing during the scan, targeted fine observations, turntable-based avoidance, and the final dense surface.</sub>
+</p>
 
-The following is a **preliminary simulation snapshot** from the 17 December 2026
-group-meeting review. It is provided to show project progress, not as a final
-paper claim.
+<p align="center">
+  <a href="docs/demo/README.md">Read the demo notes and measurement boundary</a>
+</p>
 
-| Item | Current snapshot |
-| --- | --- |
-| Configuration | Fixed UR10e and single-axis turntable |
+The demo is a simulation replay. It is not a real-hardware recording, an
+independent metrology certificate, or a continuous collision-safety guarantee.
+
+## Current results
+
+The table below is a preliminary snapshot from the 17 December 2026 group
+meeting. It is included to document project progress while the experiments and
+paper remain in progress.
+
+| Measure | H-v3 simulation snapshot |
+| :--- | ---: |
 | Decision steps | 175 |
 | Valid captured frames | 147 |
-| Reconstruction | 1 mm boundary-preserving TSDF, about 2.41 million points |
+| Final surface representation | 1 mm, about 2.41M points |
 | Full-GT recall at 2 cm | 93.57% |
 | Full-GT recall at 1 mm | 74.09% |
 | Median backward error | 0.148 mm |
-| Discrete motion audit | 0 external and 0 self-penetration events |
+| Discrete motion audit | 0 external / 0 self-penetration events |
 | Stop state | `STOP_SATURATED` |
 
-The run ended because the measured gain saturated. It did not satisfy a final
-completion claim. The protocol is exploratory, the ground truth is used only in
-offline evaluation, and the result comes from simulation with a same-source
-ground-truth model. The lowest-height region remains limited by fixture
-occlusion, which is part of the next experiment rather than a result to hide.
+`STOP_SATURATED` means that measured gain saturated. It is not a final
+completion claim. The lowest-height region remains affected by fixture
+occlusion, and the protocol is still exploratory.
 
-## Demo status
+## Research scope
 
-The latest internal demo follows the same milestone. It shows the reconstruction
-growing during the scan, targeted fine observations, turntable-based avoidance,
-and the final dense surface. The footage is a simulation replay rather than a
-real-hardware recording. The public preview and its interpretation notes are
-available in [the demo package](docs/demo/README.md).
+ScanHarness studies how a robot can choose the next useful observation, recover
+missing geometric evidence, and produce a dense 3D reconstruction while keeping
+motion and evaluation evidence separate.
 
-## What is public in this snapshot
+- **Active scanning** combines broad coverage with targeted re-observation of
+  regions whose geometric evidence remains weak.
+- **Quality feedback** turns incomplete observations into actionable follow-up
+  views without exposing offline ground truth to the online loop.
+- **Robot-aware execution** checks candidate observations against the robot,
+  turntable, and workcell before execution.
+- **Reconstruction and audit** report geometric quality and physical-safety
+  evidence as separate outputs.
 
-This repository currently serves as a research record and course project.
-Interfaces, scripts, configurations, and experiment outputs may be reorganized
-while the study is running. A clean reproducibility release will be prepared
-after the experimental protocol and paper results are frozen.
+The current high-precision direction uses a fixed UR10e station and a
+single-axis turntable. This removes mobile-base localization from the first
+metrology experiments and establishes a repeatable calibration boundary.
 
-The public README therefore focuses on:
+## Source and release boundary
 
-1. the research question and system boundary,
-2. the evidence available in the current simulation milestone,
-3. the limitations that matter when interpreting the numbers, and
-4. the planned path to real-hardware validation and cross-object evaluation.
+The implementation remains in this repository's `main` branch. The source tree
+is the project record, while this README highlights the latest public milestone
+without reproducing internal prompts, scoring weights, experiment manifests, or
+private raw artifacts.
 
-Please do not treat the current repository as a turnkey package or infer the
-final method from internal module names. Some implementation material is kept
-out of the public description to protect the ongoing paper work.
+The current results are not a turnkey reproducibility release. Interfaces,
+configurations, and experiment outputs may change while the study continues.
+A cleaned protocol and paper citation will be added after the experiments are
+frozen.
 
-## Planned next steps
+## Project status
 
-1. Reduce fixture occlusion with a narrower fixture or a second object pose.
-2. Transfer the fixed-station protocol to a UR10e and single-axis turntable.
-3. Evaluate the same workflow on multiple industrial objects and failure modes.
-4. Freeze a documented protocol, then release the appropriate code, data, and
-   paper citation.
+- **Current milestone**  H-v3 fixed-station simulation with fine re-observation,
+  dense reconstruction, and a discrete motion audit.
+- **Next experiment**  Reduce fixture occlusion with a narrower fixture or a
+  second object pose.
+- **Hardware path**  Transfer the fixed-station protocol to a UR10e and
+  single-axis turntable.
+- **Generalization**  Evaluate multiple industrial objects and document failure
+  modes before the paper release.
 
-## Development record
+## Course submission
 
-Development is tracked through commits and pull requests so that the course
-submission and research milestones remain auditable. Experimental branches may
-contain incomplete or non-reproducible work. Changes to the experiment code are
-deliberately kept separate from this documentation update.
+The course report is submitted under
+[`03-Agent-Embodied/submissions`](https://github.com/CAI-testbooks/LLM-Course/tree/main/LLM-Course-Assignments-2026/03-Agent-Embodied/submissions).
+It links back to this repository, the latest demo, and the preliminary result
+table.
 
 ## Citation
 
-The paper citation will be added after submission. Until then, please cite the
-repository as **ScanHarness, MasterToycode** and include the commit used for any
-discussion or comparison.
+The paper citation will be added after submission. Until then, cite the
+repository and the commit used for any discussion or comparison.
 
-## Contact
+## License
 
-Questions about collaboration, the eventual release, or use of the results can
-be raised through the repository issue tracker after the public release policy
-has been finalized.
+Released under the [MIT License](LICENSE).
